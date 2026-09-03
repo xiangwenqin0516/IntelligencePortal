@@ -1,0 +1,53 @@
+import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import { message } from 'antd'
+import type { ApiResponse } from './types'
+
+const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api'
+
+export const http = axios.create({
+  baseURL,
+  timeout: 15000,
+})
+
+// JWT 注入
+http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+  const token = localStorage.getItem('token')
+  if (token && config.headers) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
+})
+
+// 统一错误处理 + 数据解包
+http.interceptors.response.use(
+  (response) => {
+    const body = response.data as ApiResponse<unknown>
+    if (body && typeof body === 'object' && 'code' in body) {
+      if (body.code === 0) return response
+      // 业务错误
+      message.error(body.message || '操作失败')
+      return Promise.reject(new Error(body.message))
+    }
+    return response
+  },
+  (error: AxiosError<ApiResponse<unknown>>) => {
+    const status = error.response?.status
+    const msg = error.response?.data?.message || error.message || '网络错误'
+    if (status === 401) {
+      // token 失效：清掉所有 auth 相关 key（axios 用的 + zustand 持久化的）
+      localStorage.removeItem('token')
+      localStorage.removeItem('intelligence-auth')
+      if (!window.location.pathname.startsWith('/login')) {
+        // 用 replace 避免在 history 里留下死循环的中间页
+        window.location.replace('/login')
+      }
+    } else if (status === 403) {
+      message.error('没有权限')
+    } else if (status && status >= 500) {
+      message.error('服务端错误，请稍后再试')
+    } else {
+      message.error(msg)
+    }
+    return Promise.reject(error)
+  },
+)

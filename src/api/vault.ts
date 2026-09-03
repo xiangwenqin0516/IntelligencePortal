@@ -1,0 +1,41 @@
+import { http } from './client'
+import type { ApiResponse, VaultApp, VaultItem } from './types'
+
+export const vaultApi = {
+  // apps
+  listApps: () => http.get<ApiResponse<VaultApp[]>>('/vault/apps').then((r) => r.data.data),
+  createApp: (data: { name: string; description?: string; icon?: string }) =>
+    http.post<ApiResponse<VaultApp>>('/vault/apps', data).then((r) => r.data.data),
+  updateApp: (id: number, data: Partial<{ name: string; description: string; icon: string }>) =>
+    http.put<ApiResponse<VaultApp>>(`/vault/apps/${id}`, data).then((r) => r.data.data),
+  deleteApp: (id: number) => http.delete<ApiResponse<void>>(`/vault/apps/${id}`).then((r) => r.data.data),
+
+  // items
+  listItems: (params?: { appId?: number; keyword?: string; reveal?: boolean }) =>
+    http.get<ApiResponse<VaultItem[]>>('/vault/items', { params }).then((r) => r.data.data),
+  getItem: (id: number, reveal = false) =>
+    http.get<ApiResponse<VaultItem>>(`/vault/items/${id}`, { params: { reveal } }).then((r) => r.data.data),
+  revealItem: (id: number) =>
+    http.get<ApiResponse<{ password: string }>>(`/vault/items/${id}/reveal`).then((r) => r.data.data),
+  createItem: (data: { appId: number; username: string; password: string; url?: string; notes?: string }) =>
+    http.post<ApiResponse<VaultItem>>('/vault/items', data).then((r) => r.data.data),
+  updateItem: (
+    id: number,
+    data: Partial<{ appId: number; username: string; password: string; url: string; notes: string }>,
+  ) => http.put<ApiResponse<VaultItem>>(`/vault/items/${id}`, data).then((r) => r.data.data),
+  deleteItem: (id: number) => http.delete<ApiResponse<void>>(`/vault/items/${id}`).then((r) => r.data.data),
+
+  // P8: 粘贴导入（用户从手机备忘录、邮件等复制内容后粘贴到文本框）
+  parseTextImport: (text: string, source?: string) =>
+    http
+      .post<ApiResponse<import('./types').ImportUploadResponse>>('/vault/import/text', {
+        text,
+        source,
+      })
+      .then((r) => r.data.data),
+
+  commitImport: (items: import('./types').ImportCommitRequest['items']) =>
+    http
+      .post<ApiResponse<import('./types').ImportCommitResponse>>('/vault/import/commit', { items })
+      .then((r) => r.data.data),
+}
