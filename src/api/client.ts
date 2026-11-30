@@ -2,7 +2,8 @@ import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { message } from 'antd'
 import type { ApiResponse } from './types'
 
-const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api'
+// 用相对路径 /api：dev 时 vite proxy 转发，prod 时 nginx 转发，配置/部署都不需要改 baseURL
+const baseURL = import.meta.env.VITE_API_BASE_URL || '/api'
 
 export const http = axios.create({
   baseURL,
