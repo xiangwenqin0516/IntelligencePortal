@@ -168,7 +168,7 @@ function AddExpenseModal(props: {
     >
       <Form form={form} layout="vertical" preserve={false}>
         <Row gutter={16}>
-          <Col span={12}>
+          <Col xs={24} sm={12} span={12}>
             <Form.Item label="类别" required>
               <Select
                 value={categoryCode}
@@ -178,19 +178,19 @@ function AddExpenseModal(props: {
               />
             </Form.Item>
           </Col>
-          <Col span={12}>
+          <Col xs={24} sm={12} span={12}>
             <Form.Item label="日期" name="occurredAt" rules={[{ required: true }]}>
               <DatePicker style={{ width: '100%' }} format="YYYY-MM-DD" />
             </Form.Item>
           </Col>
         </Row>
         <Row gutter={16}>
-          <Col span={12}>
+          <Col xs={24} sm={12} span={12}>
             <Form.Item label="金额" name="amount" rules={[{ required: true }]}>
               <InputNumber min={0.01} step={0.01} precision={2} style={{ width: '100%' }} prefix="¥" />
             </Form.Item>
           </Col>
-          <Col span={12}>
+          <Col xs={24} sm={12} span={12}>
             <Form.Item label="当时里程 (km)" name="odometerKm">
               <InputNumber min={0} step={1} style={{ width: '100%' }} placeholder="可选" />
             </Form.Item>
@@ -308,22 +308,22 @@ function StatsTab({ vehicle }: { vehicle: Vehicle }) {
       ) : stats && (
         <>
           <Row gutter={16} style={{ marginBottom: 24 }}>
-            <Col span={6}>
+            <Col xs={24} sm={12} md={6} span={6}>
               <Statistic
                 title={<><DollarOutlined /> 总花费</>}
                 value={stats.totalSpent} precision={2} prefix="¥"
               />
             </Col>
-            <Col span={6}>
+            <Col xs={24} sm={12} md={6} span={6}>
               <Statistic title="总记录数" value={stats.totalCount} suffix="条" />
             </Col>
-            <Col span={6}>
+            <Col xs={24} sm={12} md={6} span={6}>
               <Statistic
                 title="总行驶公里"
                 value={stats.totalDistanceKm} precision={0} suffix="km"
               />
             </Col>
-            <Col span={6}>
+            <Col xs={24} sm={12} md={6} span={6}>
               <Statistic
                 title={<><ThunderboltOutlined /> 平均{unit}</>}
                 value={stats.avgConsumptionLPer100km} precision={2}
@@ -337,7 +337,7 @@ function StatsTab({ vehicle }: { vehicle: Vehicle }) {
               {Object.entries(stats.byCategory).map(([code, cat]) => {
                 const categoryName = categories.find((c) => c.code === code)?.name || code
                 return (
-                  <Col span={6} key={code} style={{ marginBottom: 12 }}>
+                  <Col xs={12} sm={12} md={6} span={6} key={code} style={{ marginBottom: 12 }}>
                     <Statistic
                       title={`${categoryName} (${cat.count} 条)`}
                       value={cat.spent}
@@ -596,23 +596,23 @@ export default function VehicleDetail() {
       {/* 顶部统计概览 */}
       {stats && (
         <Row gutter={16} style={{ marginBottom: 16 }}>
-          <Col span={6}>
+          <Col xs={24} sm={12} md={6} span={6}>
             <Statistic
               title={<><DollarOutlined /> 总花费</>}
               value={stats.totalSpent} precision={2} prefix="¥"
               valueStyle={{ color: '#cf1322' }}
             />
           </Col>
-          <Col span={6}>
+          <Col xs={24} sm={12} md={6} span={6}>
             <Statistic title="总记录数" value={stats.totalCount} suffix="条" />
           </Col>
-          <Col span={6}>
+          <Col xs={24} sm={12} md={6} span={6}>
             <Statistic
               title="总行驶公里"
               value={stats.totalDistanceKm} precision={0} suffix="km"
             />
           </Col>
-          <Col span={6}>
+          <Col xs={24} sm={12} md={6} span={6}>
             <Statistic
               title={<><ThunderboltOutlined /> 平均{unit}</>}
               value={stats.avgConsumptionLPer100km} precision={2}
@@ -631,6 +631,7 @@ export default function VehicleDetail() {
         pagination={{ pageSize: 20, showSizeChanger: false }}
         size="middle"
         tableLayout="auto"
+        scroll={{ x: 'max-content' }}
         locale={{
           emptyText: (
             <Empty description="还没有记录">

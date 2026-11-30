@@ -1,4 +1,4 @@
-import { Layout, Menu, Dropdown, Avatar, Space, Button } from 'antd'
+import { Layout, Menu, Dropdown, Avatar, Space, Button, Drawer, Grid } from 'antd'
 // antd types 缺失，MenuProps 等用 any 兜底
 type MenuProps = any
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
@@ -14,16 +14,29 @@ import {
   ThunderboltOutlined,
   UnorderedListOutlined,
   ImportOutlined,
+  MenuOutlined,
 } from '@ant-design/icons'
+import { useState, useEffect } from 'react'
 import { useAuthStore } from '@/store/authStore'
 
 const { Header, Sider, Content } = Layout
+const { useBreakpoint } = Grid
 
 export default function MainLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const { user, logout } = useAuthStore()
   const isAdmin = user?.role === 'ADMIN'
+
+  // 响应式：md (≥768px) 才显示固定侧栏，否则用抽屉
+  const screens = useBreakpoint()
+  const isMobile = !screens.md
+  const [drawerOpen, setDrawerOpen] = useState(false)
+
+  // 路由变化时关闭抽屉
+  useEffect(() => {
+    setDrawerOpen(false)
+  }, [location.pathname])
 
   const menuItems: MenuProps['items'] = [
     {
@@ -102,44 +115,95 @@ export default function MainLayout() {
   ]
 
   const selectedKey = location.pathname
+  const selectedOpenKey = '/' + (location.pathname.split('/')[1] || '')
+
+  // 菜单内容（桌面 Sider + 移动 Drawer 共用）
+  const menuContent = (
+    <Menu
+      theme="dark"
+      mode="inline"
+      items={menuItems}
+      selectedKeys={[selectedKey]}
+      defaultOpenKeys={[selectedOpenKey]}
+      onClick={({ key }: { key: string }) => {
+        if (key.startsWith('/')) navigate(key)
+      }}
+    />
+  )
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
-      <Sider theme="dark" width={220}>
-        <div className="app-logo">🗝️ 百宝箱</div>
-        <Menu
-          theme="dark"
-          mode="inline"
-          items={menuItems}
-          selectedKeys={[selectedKey]}
-          onClick={({ key }: { key: string }) => {
-            if (key.startsWith('/')) navigate(key)
+      {/* 桌面端：固定侧栏 */}
+      {!isMobile && (
+        <Sider theme="dark" width={220} breakpoint="md" collapsedWidth={0} trigger={null}>
+          <div className="app-logo">🗝️ 百宝箱</div>
+          {menuContent}
+        </Sider>
+      )}
+
+      {/* 移动端：抽屉菜单 */}
+      {isMobile && (
+        <Drawer
+          placement="left"
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          width={260}
+          closable
+          styles={{
+            body: { padding: 0, background: '#001529' },
+            header: { display: 'none' },
           }}
-        />
-      </Sider>
+        >
+          <div className="app-logo">🗝️ 百宝箱</div>
+          {menuContent}
+        </Drawer>
+      )}
+
       <Layout>
         <Header
           style={{
             background: '#fff',
-            padding: '0 24px',
+            padding: isMobile ? '0 12px' : '0 24px',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
+            gap: 8,
             boxShadow: '0 1px 4px rgba(0,21,41,.08)',
           }}
         >
-          <div />
+          <Space size="small">
+            {isMobile && (
+              <Button
+                type="text"
+                icon={<MenuOutlined style={{ fontSize: 18 }} />}
+                onClick={() => setDrawerOpen(true)}
+                aria-label="open menu"
+              />
+            )}
+            <span
+              style={{
+                fontSize: isMobile ? 14 : 16,
+                fontWeight: 500,
+                color: 'rgba(0,0,0,0.85)',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              密码保管箱 · 百宝箱
+            </span>
+          </Space>
           <Dropdown menu={{ items: userMenu }} placement="bottomRight">
-            <Button type="text">
-              <Space>
+            <Button type="text" style={{ padding: isMobile ? '0 8px' : undefined }}>
+              <Space size="small">
                 <Avatar size="small" icon={<UserOutlined />} />
-                <span>{user?.displayName || user?.username}</span>
+                {!isMobile && <span>{user?.displayName || user?.username}</span>}
                 {isAdmin && <LockOutlined style={{ color: '#1677ff' }} />}
               </Space>
             </Button>
           </Dropdown>
         </Header>
-        <Content style={{ margin: 16 }}>
+        <Content style={{ margin: isMobile ? 8 : 16, minHeight: 0 }}>
           <Outlet />
         </Content>
       </Layout>

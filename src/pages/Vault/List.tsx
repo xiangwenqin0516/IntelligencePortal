@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Card, Table, Input, Switch, Space, Button, App, Tooltip, Segmented } from 'antd'
+import { Card, Table, Input, Switch, Space, Button, App, Tooltip, Segmented, Grid } from 'antd'
 import { SearchOutlined, EyeOutlined, CopyOutlined, EditOutlined, DeleteOutlined, PlusOutlined, ImportOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import { vaultApi } from '@/api/vault'
@@ -48,6 +48,10 @@ export default function VaultList() {
   const [colWidths, setColWidths] = useState<Record<string, number>>(loadColWidths)
   const navigate = useNavigate()
   const { message, modal } = App.useApp()
+
+  // 响应式：手机端只保留"应用/用户名/操作"3 列，其他详情进编辑页看
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
 
   /** 拖拽列宽时同步保存到 localStorage */
   const updateColWidth = (key: string, w: number) => {
@@ -212,6 +216,7 @@ export default function VaultList() {
       dataIndex: 'password',
       key: 'password',
       width: colWidths.password,
+      hidden: isMobile,
       render: (v: string, r: VaultItem) => (
         <Space>
           <span style={{ fontFamily: 'monospace' }}>{v}</span>
@@ -242,6 +247,7 @@ export default function VaultList() {
       key: 'url',
       width: colWidths.url,
       ellipsis: true,
+      hidden: isMobile,
       render: (v?: string) =>
         v ? (
           <Space size={4}>
@@ -274,6 +280,7 @@ export default function VaultList() {
       key: 'notes',
       width: colWidths.notes,
       ellipsis: true,
+      hidden: isMobile,
     },
     {
       title: (
@@ -288,6 +295,7 @@ export default function VaultList() {
       key: 'updatedAt',
       width: colWidths.updatedAt,
       render: (v: string) => dayjs(v).format('YYYY-MM-DD HH:mm'),
+      hidden: isMobile,
     },
     {
       title: (
@@ -328,15 +336,18 @@ export default function VaultList() {
           </Space>
         }
       >
-        <Space wrap style={{ marginBottom: 16 }}>
-          <Segmented
-            value={appId}
-            onChange={(v: number | 'all') => setAppId(v)}
-            options={[
-              { label: '全部', value: 'all' },
-              ...apps.map((a) => ({ label: `${a.icon || '📦'} ${a.name} (${a.itemCount})`, value: a.id })),
-            ]}
-          />
+        <div className="page-filters">
+          {/* Segmented 多 app 时在窄屏横向滚动 */}
+          <div className="segmented-scroll" style={{ flex: '1 1 100%' }}>
+            <Segmented
+              value={appId}
+              onChange={(v: number | 'all') => setAppId(v)}
+              options={[
+                { label: '全部', value: 'all' },
+                ...apps.map((a) => ({ label: `${a.icon || '📦'} ${a.name} (${a.itemCount})`, value: a.id })),
+              ]}
+            />
+          </div>
           <Input
             allowClear
             placeholder="搜索用户名 / 备注"
@@ -344,14 +355,13 @@ export default function VaultList() {
             value={keyword}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setKeyword(e.target.value)}
             onPressEnter={load}
-            style={{ width: 240 }}
           />
           <Button onClick={load} type="primary">搜索</Button>
-          <span style={{ marginLeft: 16 }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Switch checked={showAll} onChange={onToggleShowAll} />
-            <span style={{ marginLeft: 8 }}>显示所有密码</span>
+            <span>显示所有密码</span>
           </span>
-        </Space>
+        </div>
 
         <Table
           rowKey="id"

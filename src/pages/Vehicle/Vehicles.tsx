@@ -199,6 +199,7 @@ export default function VehicleList() {
         dataSource={vehicles}
         loading={loading}
         pagination={false}
+        scroll={{ x: 'max-content' }}
         locale={{
           emptyText: (
             <Empty

@@ -182,6 +182,7 @@ export default function Categories() {
         loading={loading}
         pagination={false}
         size="middle"
+        scroll={{ x: 'max-content' }}
         locale={{ emptyText: <Empty description="没有类别" /> }}
       />
 

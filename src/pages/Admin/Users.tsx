@@ -167,6 +167,7 @@ export default function AdminUsers() {
           columns={columns}
           dataSource={data?.content || []}
           loading={loading}
+          scroll={{ x: 'max-content' }}
           pagination={{
             current: page + 1,
             pageSize,

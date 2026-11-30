@@ -193,6 +193,7 @@ export default function AdminGroups() {
           loading={loading}
           expandable={{ expandedRowRender }}
           pagination={false}
+          scroll={{ x: 'max-content' }}
         />
       </Card>
 

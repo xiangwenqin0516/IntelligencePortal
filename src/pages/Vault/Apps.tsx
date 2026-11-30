@@ -139,6 +139,7 @@ export default function VaultApps() {
           dataSource={apps}
           loading={loading}
           pagination={false}
+          scroll={{ x: 'max-content' }}
         />
       </Card>
 
