@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.git/
+.gitattributes
+.editorconfig
+.idea/
+.vscode/
+*.iml
+*.md
+README.md
+.env
+.env.local
+.dockerignore
+Dockerfile
+nginx.conf
