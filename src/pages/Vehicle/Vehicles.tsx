@@ -20,6 +20,8 @@ export default function VehicleList() {
   const [editing, setEditing] = useState<Vehicle | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [viewing, setViewing] = useState<Vehicle | null>(null)
+  const [pickOpen, setPickOpen] = useState(false)
+  const [pickVehicleId, setPickVehicleId] = useState<number | undefined>(undefined)
   const [form] = Form.useForm()
 
   const load = async () => {
@@ -93,6 +95,29 @@ export default function VehicleList() {
   }
 
   const totalRecords = vehicles.reduce((sum, v) => sum + v.recordCount, 0)
+
+  /**
+   * 高频操作：记一笔（油耗 / 车辆费用）。
+   * 只有一辆车时直接进详情并打开记录弹窗，多辆时先让用户选车。
+   */
+  const onQuickRecord = () => {
+    if (!vehicles.length) {
+      message.warning('先添加一辆车，再开始记一笔')
+      return
+    }
+    if (vehicles.length === 1) {
+      navigate(`/vault/vehicle/${vehicles[0].id}?add=1`)
+      return
+    }
+    setPickVehicleId(vehicles[0].id)
+    setPickOpen(true)
+  }
+
+  const onPickConfirm = () => {
+    if (!pickVehicleId) return
+    setPickOpen(false)
+    navigate(`/vault/vehicle/${pickVehicleId}?add=1`)
+  }
 
   const columns = [
     {
@@ -172,9 +197,14 @@ export default function VehicleList() {
         </Space>
       }
       extra={
-        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-          添加车辆
-        </Button>
+        <Space>
+          <Button type="primary" icon={<PlusOutlined />} onClick={onQuickRecord}>
+            记一笔
+          </Button>
+          <Button icon={<PlusOutlined />} onClick={openCreate}>
+            添加车辆
+          </Button>
+        </Space>
       }
     >
       {vehicles.length > 0 && (
@@ -187,7 +217,7 @@ export default function VehicleList() {
           </Col>
           <Col span={12}>
             <div style={{ color: 'rgba(0,0,0,0.45)', fontSize: 12, paddingTop: 8 }}>
-              点击车辆名称进入详情，查看该车的加油记录和油耗统计
+              点击车辆名称进入详情，查看该车的加油记录和油耗统计；右上角「记一笔」可直接记油耗
             </div>
           </Col>
         </Row>
@@ -213,6 +243,27 @@ export default function VehicleList() {
           ),
         }}
       />
+
+      <Modal
+        title="记一笔 · 选择车辆"
+        open={pickOpen}
+        onCancel={() => setPickOpen(false)}
+        onOk={onPickConfirm}
+        okText="去记账"
+        cancelText="取消"
+        destroyOnClose
+      >
+        <Select
+          style={{ width: '100%' }}
+          value={pickVehicleId}
+          onChange={setPickVehicleId}
+          placeholder="选择要记账的车辆"
+          options={vehicles.map((v) => ({
+            value: v.id,
+            label: v.plateNumber ? `${v.name} · ${v.plateNumber}` : v.name,
+          }))}
+        />
+      </Modal>
 
       <Modal
         title={editing ? `编辑车辆：${editing.name}` : '添加车辆'}

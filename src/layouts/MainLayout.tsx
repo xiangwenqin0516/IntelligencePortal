@@ -70,6 +70,10 @@ export default function MainLayout() {
       key: '/vault/vehicle',
       icon: <ThunderboltOutlined />,
       label: '用车管理',
+      children: [
+        { key: '/vault/vehicle', icon: <UnorderedListOutlined />, label: '车辆列表' },
+        { key: '/vault/vehicle/categories', icon: <TagsOutlined />, label: '费用类别管理' },
+      ],
     },
     {
       key: '/ledger',

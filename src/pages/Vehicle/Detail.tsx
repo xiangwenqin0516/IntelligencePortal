@@ -7,7 +7,7 @@ import {
   PlusOutlined, ArrowLeftOutlined, CarOutlined, DollarOutlined, ThunderboltOutlined,
   LineChartOutlined, EditOutlined, DeleteOutlined,
 } from '@ant-design/icons'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Line } from '@ant-design/plots'
 import dayjs, { Dayjs } from 'dayjs'
 import { expenseApi } from '@/api/expense'
@@ -408,6 +408,7 @@ export default function VehicleDetail() {
   const vehicleId = Number(id)
   const navigate = useNavigate()
   const { message } = App.useApp()
+  const [searchParams] = useSearchParams()
 
   const [vehicle, setVehicle] = useState<Vehicle | null>(null)
   const [categories, setCategories] = useState<ExpenseCategory[]>([])
@@ -442,6 +443,14 @@ export default function VehicleDetail() {
   useEffect(() => {
     if (!Number.isNaN(vehicleId)) loadAll()
   }, [vehicleId])
+
+  // 从车辆列表「记一笔」跳过来（?add=1）时，直接打开记录弹窗，省掉一次点击
+  useEffect(() => {
+    if (searchParams.get('add') !== '1') return
+    setEditing(null)
+    setDefaultCategoryCode(undefined)
+    setAddOpen(true)
+  }, [searchParams])
 
   const onDelete = async (r: Expense) => {
     try {
