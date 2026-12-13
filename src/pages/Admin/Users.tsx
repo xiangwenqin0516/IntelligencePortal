@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Card, Table, Button, Space, App, Tag, Modal, Form, Input, Select, Popconfirm, Switch } from 'antd'
-import { PlusOutlined, EditOutlined, DeleteOutlined, UnlockOutlined } from '@ant-design/icons'
+import { PlusOutlined, EditOutlined, DeleteOutlined, UnlockOutlined, KeyOutlined } from '@ant-design/icons'
 import { userApi, type PageResult } from '@/api/user'
 import type { User } from '@/api/types'
 import dayjs from 'dayjs'
@@ -14,6 +14,12 @@ export default function AdminUsers() {
   const { message } = App.useApp()
   const [page, setPage] = useState(0)
   const [pageSize, setPageSize] = useState(20)
+
+  // 重置密码弹窗
+  const [resetTarget, setResetTarget] = useState<User | null>(null)
+  const [resetOpen, setResetOpen] = useState(false)
+  const [resetSubmitting, setResetSubmitting] = useState(false)
+  const [resetForm] = Form.useForm()
 
   const load = async () => {
     setLoading(true)
@@ -82,6 +88,28 @@ export default function AdminUsers() {
     load()
   }
 
+  const openReset = (u: User) => {
+    setResetTarget(u)
+    setResetOpen(true)
+  }
+
+  const onResetSubmit = async () => {
+    if (!resetTarget) return
+    const values = await resetForm.validateFields()
+    if (values.newPassword !== values.confirmPassword) {
+      message.error('两次输入不一致')
+      return
+    }
+    setResetSubmitting(true)
+    try {
+      await userApi.resetPassword(resetTarget.id, values.newPassword)
+      message.success(`已重置「${resetTarget.username}」的密码`)
+      setResetOpen(false)
+    } finally {
+      setResetSubmitting(false)
+    }
+  }
+
   const columns = [
     {
       title: 'ID',
@@ -125,11 +153,14 @@ export default function AdminUsers() {
     {
       title: '操作',
       key: 'actions',
-      width: 220,
+      width: 300,
       render: (_: unknown, r: User) => (
         <Space>
           <Button type="link" size="small" icon={<EditOutlined />} onClick={() => openEdit(r)}>
             编辑
+          </Button>
+          <Button type="link" size="small" icon={<KeyOutlined />} onClick={() => openReset(r)}>
+            重置密码
           </Button>
           <Button type="link" size="small" icon={<UnlockOutlined />} onClick={() => onUnlock(r)}>
             解锁
@@ -237,6 +268,45 @@ export default function AdminUsers() {
           </Form.Item>
           <Form.Item name="status" label="状态" valuePropName="checked" getValueFromEvent={(v: boolean) => (v ? 1 : 0)} getValueProps={(v: number) => ({ checked: v === 1 })}>
             <Switch checkedChildren="启用" unCheckedChildren="禁用" />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title={resetTarget ? `重置密码 - ${resetTarget.username}` : '重置密码'}
+        open={resetOpen}
+        onCancel={() => setResetOpen(false)}
+        onOk={onResetSubmit}
+        okText="重置"
+        cancelText="取消"
+        confirmLoading={resetSubmitting}
+        destroyOnClose
+      >
+        <p style={{ marginTop: 0, color: 'rgba(0,0,0,0.45)' }}>
+          不需要旧密码，重置后该用户所有已签发的登录令牌仍然有效，但旧密码立即失效。
+        </p>
+        <Form
+          form={resetForm}
+          layout="vertical"
+          preserve={false}
+          key={resetTarget ? `reset-${resetTarget.id}` : 'reset'}
+        >
+          <Form.Item
+            name="newPassword"
+            label="新密码"
+            rules={[
+              { required: true, message: '请输入新密码' },
+              { min: 8, max: 64, message: '8-64 字符' },
+            ]}
+          >
+            <Input.Password autoComplete="new-password" placeholder="8-64 字符" />
+          </Form.Item>
+          <Form.Item
+            name="confirmPassword"
+            label="确认新密码"
+            rules={[{ required: true, message: '请再输入一次' }]}
+          >
+            <Input.Password autoComplete="new-password" placeholder="再输入一次" />
           </Form.Item>
         </Form>
       </Modal>

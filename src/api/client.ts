@@ -2,6 +2,13 @@ import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { message } from 'antd'
 import type { ApiResponse } from './types'
 
+// 允许单个请求跳过全局错误 toast —— 页面想自己展示更完整的错误信息时用
+declare module 'axios' {
+  export interface AxiosRequestConfig {
+    skipErrorToast?: boolean
+  }
+}
+
 // 用相对路径 /api：dev 时 vite proxy 转发，prod 时 nginx 转发，配置/部署都不需要改 baseURL
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api'
 
@@ -26,7 +33,9 @@ http.interceptors.response.use(
     if (body && typeof body === 'object' && 'code' in body) {
       if (body.code === 0) return response
       // 业务错误
-      message.error(body.message || '操作失败')
+      if (!response.config.skipErrorToast) {
+        message.error(body.message || '操作失败')
+      }
       return Promise.reject(new Error(body.message))
     }
     return response

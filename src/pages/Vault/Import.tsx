@@ -30,8 +30,9 @@ function PasteStep(props: {
   setSource: (s: string) => void
   onParse: () => void
   parsing: boolean
+  errorMsg: string
 }) {
-  const { text, setText, source, setSource, onParse, parsing } = props
+  const { text, setText, source, setSource, onParse, parsing, errorMsg } = props
   const tooLong = text.length > MAX_TEXT_LENGTH
   const empty = text.trim().length === 0
 
@@ -85,6 +86,17 @@ function PasteStep(props: {
           {parsing ? '解析中...' : '开始解析'}
         </Button>
       </div>
+
+      {/* 模型报错等失败原因：后端会把模型原始报错信息带回来，这里完整展示 */}
+      {errorMsg && (
+        <Alert
+          type="error"
+          showIcon
+          message="识别失败"
+          description={errorMsg}
+          style={{ marginTop: 16 }}
+        />
+      )}
     </div>
   )
 }
@@ -370,6 +382,7 @@ export default function Import() {
   const [pasteText, setPasteText] = useState('')
   const [pasteSource, setPasteSource] = useState('')
   const [parsing, setParsing] = useState(false)
+  const [parseError, setParseError] = useState('')
 
   // 候选 + 提交
   const [candidates, setCandidates] = useState<ImportCandidate[]>([])
@@ -394,6 +407,7 @@ export default function Import() {
       return
     }
     setParsing(true)
+    setParseError('')
     try {
       const res = await vaultApi.parseTextImport(pasteText, pasteSource.trim() || undefined)
       if (res.candidates.length === 0) {
@@ -406,7 +420,9 @@ export default function Import() {
       setSelected(new Set(res.candidates.map((c) => c.tempId)))
       setStep(1)
     } catch (e) {
-      // 错误已由 axios 拦截器提示
+      // 后端在模型报错时会把模型原始错误信息带回来（业务码 1201），这里完整展示
+      const msg = e instanceof Error ? e.message : ''
+      setParseError(msg || '识别失败，请稍后重试')
     } finally {
       setParsing(false)
     }
@@ -473,6 +489,7 @@ export default function Import() {
           setSource={setPasteSource}
           onParse={onParseText}
           parsing={parsing}
+          errorMsg={parseError}
         />
       )}
 

@@ -26,12 +26,17 @@ export const vaultApi = {
   deleteItem: (id: number) => http.delete<ApiResponse<void>>(`/vault/items/${id}`).then((r) => r.data.data),
 
   // P8: 粘贴导入（用户从手机备忘录、邮件等复制内容后粘贴到文本框）
+  // skipErrorToast：失败原因（尤其是模型报错原文）由页面用 Alert 完整展示
   parseTextImport: (text: string, source?: string) =>
     http
-      .post<ApiResponse<import('./types').ImportUploadResponse>>('/vault/import/text', {
-        text,
-        source,
-      })
+      .post<ApiResponse<import('./types').ImportUploadResponse>>(
+        '/vault/import/text',
+        {
+          text,
+          source,
+        },
+        { skipErrorToast: true }
+      )
       .then((r) => r.data.data),
 
   commitImport: (items: import('./types').ImportCommitRequest['items']) =>

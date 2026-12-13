@@ -30,4 +30,9 @@ export const userApi = {
   delete: (id: number) => http.delete<ApiResponse<void>>(`/users/${id}`).then((r) => r.data.data),
 
   unlock: (id: number) => http.post<ApiResponse<User>>(`/users/${id}/unlock`).then((r) => r.data.data),
+
+  resetPassword: (id: number, newPassword: string) =>
+    http
+      .post<ApiResponse<void>>(`/users/${id}/reset-password`, { newPassword })
+      .then((r) => r.data.data),
 }

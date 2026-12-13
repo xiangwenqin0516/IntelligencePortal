@@ -326,7 +326,7 @@ function StatsTab({ vehicle }: { vehicle: Vehicle }) {
             <Col xs={24} sm={12} md={6} span={6}>
               <Statistic
                 title={<><ThunderboltOutlined /> 平均{unit}</>}
-                value={stats.avgConsumptionLPer100km} precision={2}
+                value={stats.avgConsumptionLPer100km ?? undefined} precision={2}
                 valueStyle={{ color: '#1677ff' }}
               />
             </Col>
@@ -615,7 +615,7 @@ export default function VehicleDetail() {
           <Col xs={24} sm={12} md={6} span={6}>
             <Statistic
               title={<><ThunderboltOutlined /> 平均{unit}</>}
-              value={stats.avgConsumptionLPer100km} precision={2}
+              value={stats.avgConsumptionLPer100km ?? undefined} precision={2}
               valueStyle={{ color: '#1677ff' }}
             />
           </Col>

@@ -15,6 +15,11 @@ import {
   UnorderedListOutlined,
   ImportOutlined,
   MenuOutlined,
+  TagsOutlined,
+  AccountBookOutlined,
+  PieChartOutlined,
+  AimOutlined,
+  WalletOutlined,
 } from '@ant-design/icons'
 import { useState, useEffect } from 'react'
 import { useAuthStore } from '@/store/authStore'
@@ -66,6 +71,18 @@ export default function MainLayout() {
       icon: <ThunderboltOutlined />,
       label: '用车管理',
     },
+    {
+      key: '/ledger',
+      icon: <AccountBookOutlined />,
+      label: '记账本',
+      children: [
+        { key: '/ledger', icon: <UnorderedListOutlined />, label: '账本总览' },
+        { key: '/ledger/stats', icon: <PieChartOutlined />, label: '统计' },
+        { key: '/ledger/budgets', icon: <AimOutlined />, label: '预算' },
+        { key: '/ledger/categories', icon: <TagsOutlined />, label: '类别管理' },
+        { key: '/ledger/accounts', icon: <WalletOutlined />, label: '账户管理' },
+      ],
+    },
     ...(isAdmin
       ? [
           {
@@ -116,6 +133,10 @@ export default function MainLayout() {
 
   const selectedKey = location.pathname
   const selectedOpenKey = '/' + (location.pathname.split('/')[1] || '')
+  // 子页面（如 /ledger/stats）时把父级菜单项也标成选中
+  const selectedKeys = location.pathname === selectedOpenKey
+    ? [selectedKey]
+    : [selectedKey, selectedOpenKey]
 
   // 菜单内容（桌面 Sider + 移动 Drawer 共用）
   const menuContent = (
@@ -123,7 +144,7 @@ export default function MainLayout() {
       theme="dark"
       mode="inline"
       items={menuItems}
-      selectedKeys={[selectedKey]}
+      selectedKeys={selectedKeys}
       defaultOpenKeys={[selectedOpenKey]}
       onClick={({ key }: { key: string }) => {
         if (key.startsWith('/')) navigate(key)

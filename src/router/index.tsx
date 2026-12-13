@@ -13,6 +13,11 @@ import VehicleDetail from '@/pages/Vehicle/Detail'
 import VehicleCategories from '@/pages/Vehicle/Categories'
 import AdminUsers from '@/pages/Admin/Users'
 import AdminGroups from '@/pages/Admin/Groups'
+import LedgerIndex from '@/pages/Ledger/Index'
+import LedgerStats from '@/pages/Ledger/Stats'
+import LedgerBudgets from '@/pages/Ledger/Budgets'
+import LedgerCategories from '@/pages/Ledger/Categories'
+import LedgerAccounts from '@/pages/Ledger/Accounts'
 import { useAuthStore } from '@/store/authStore'
 import { Result, Button } from 'antd'
 
@@ -58,6 +63,11 @@ export const router = createBrowserRouter([
       { path: 'vault/vehicle', element: <VehicleList /> },
       { path: 'vault/vehicle/:id', element: <VehicleDetail /> },
       { path: 'vault/vehicle/categories', element: <VehicleCategories /> },
+      { path: 'ledger', element: <LedgerIndex /> },
+      { path: 'ledger/stats', element: <LedgerStats /> },
+      { path: 'ledger/budgets', element: <LedgerBudgets /> },
+      { path: 'ledger/categories', element: <LedgerCategories /> },
+      { path: 'ledger/accounts', element: <LedgerAccounts /> },
       { path: 'profile', element: <Profile /> },
       {
         path: 'admin/users',
