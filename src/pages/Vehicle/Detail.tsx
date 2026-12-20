@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   Card, Table, Button, Space, App, Modal, Form, Input, InputNumber, DatePicker, Select,
-  Popconfirm, Tag, Statistic, Row, Col, Empty, Spin,
+  Popconfirm, Tag, Statistic, Row, Col, Empty, Spin, Switch,
 } from 'antd'
 import {
   PlusOutlined, ArrowLeftOutlined, CarOutlined, DollarOutlined, ThunderboltOutlined,
@@ -17,6 +17,17 @@ import type {
 } from '@/api/types'
 
 const { RangePicker } = DatePicker
+
+/** 解析类别 metaSchema JSON，失败时返回空字段列表 */
+function parseMetaSchema(cat?: ExpenseCategory): ExpenseMetaSchema {
+  if (!cat?.metaSchema) return { fields: [] }
+  try {
+    const parsed = JSON.parse(cat.metaSchema)
+    return parsed && Array.isArray(parsed.fields) ? parsed : { fields: [] }
+  } catch {
+    return { fields: [] }
+  }
+}
 
 // ============== 通用记账 Modal（按类别动态生成字段）==============
 function AddExpenseModal(props: {
@@ -34,25 +45,33 @@ function AddExpenseModal(props: {
   const [categoryCode, setCategoryCode] = useState<string>('')
 
   // 解析当前 category 的 metaSchema
-  const metaSchema: ExpenseMetaSchema = useMemo(() => {
-    const cat = categories.find((c) => c.code === categoryCode)
-    if (!cat || !cat.metaSchema) return { fields: [] }
-    try {
-      return JSON.parse(cat.metaSchema)
-    } catch {
-      return { fields: [] }
-    }
-  }, [categoryCode, categories])
+  const metaSchema: ExpenseMetaSchema = useMemo(
+    () => parseMetaSchema(categories.find((c) => c.code === categoryCode)),
+    [categoryCode, categories],
+  )
 
   // 打开时初始化
   useEffect(() => {
     if (!open) return
     if (editing) {
       setCategoryCode(editing.categoryCode)
+      // 按 metaSchema 字段类型转回填值：date 字段是字符串，需转成 dayjs 才能喂给 DatePicker
+      const schema = parseMetaSchema(categories.find((c) => c.code === editing.categoryCode))
+      const metaInit: Record<string, any> = {}
+      for (const f of schema.fields) {
+        const raw = editing.meta?.[f.key]
+        if (raw === undefined || raw === null) continue
+        if (f.type === 'date') {
+          const d = dayjs(raw)
+          metaInit[f.key] = d.isValid() ? d : undefined
+        } else {
+          metaInit[f.key] = raw
+        }
+      }
       form.setFieldsValue({
         ...editing,
         occurredAt: dayjs(editing.occurredAt),
-        ...(editing.meta || {}),
+        ...metaInit,
       })
     } else {
       const init = defaultCategoryCode || categories[0]?.code || ''
@@ -64,13 +83,13 @@ function AddExpenseModal(props: {
 
   // 切换 category 时清空 meta 字段
   const onCategoryChange = (code: string) => {
+    const prevMetaKeys = metaSchema.fields.map((f) => f.key)
     setCategoryCode(code)
-    const current = form.getFieldsValue()
-    // 清除旧 meta 字段
+    // 清除旧 meta 字段，避免旧类别的扩展值残留到新类别
     if (editing) {
-      form.setFieldsValue({ ...current, occurredAt: current.occurredAt })
+      if (prevMetaKeys.length > 0) form.resetFields(prevMetaKeys)
     } else {
-      form.resetFields(['occurredAt', 'odometerKm', 'description', 'notes', 'amount'])
+      form.resetFields(['occurredAt', 'odometerKm', 'description', 'notes', 'amount', ...prevMetaKeys])
       form.setFieldsValue({ occurredAt: dayjs() })
     }
   }
@@ -80,10 +99,11 @@ function AddExpenseModal(props: {
     // 拆出 meta 字段
     const meta: Record<string, any> = {}
     for (const f of metaSchema.fields) {
-      if (v[f.key] !== undefined) {
-        meta[f.key] = v[f.key]
-        delete v[f.key]
-      }
+      const raw = v[f.key]
+      delete v[f.key]
+      if (raw === undefined || raw === null || raw === '') continue
+      // date 控件产出 Dayjs 对象，按后端约定格式化成 YYYY-MM-DD 字符串
+      meta[f.key] = f.type === 'date' && dayjs.isDayjs(raw) ? raw.format('YYYY-MM-DD') : raw
     }
     const payload: ExpenseRequest = {
       categoryCode,
@@ -122,7 +142,7 @@ function AddExpenseModal(props: {
     if (f.type === 'boolean') {
       return (
         <Form.Item key={f.key} label={f.label} name={f.key} valuePropName="checked">
-          <SwitchInLieu />
+          <Switch />
         </Form.Item>
       )
     }
@@ -215,13 +235,8 @@ function AddExpenseModal(props: {
   )
 }
 
-// 简易 Switch（避免额外 import 名字冲突）
-function SwitchInLieu() {
-  return <input type="checkbox" />
-}
-
 // ============== 统计 Tab ==============
-function StatsTab({ vehicle }: { vehicle: Vehicle }) {
+function StatsTab({ vehicle, expenses }: { vehicle: Vehicle; expenses: Expense[] }) {
   const [range, setRange] = useState<[Dayjs, Dayjs] | null>(null)
   const [stats, setStats] = useState<ExpenseStats | null>(null)
   const [loading, setLoading] = useState(false)
@@ -256,20 +271,39 @@ function StatsTab({ vehicle }: { vehicle: Vehicle }) {
   const unit = vehicle.fuelType === 'ELECTRIC' ? 'kWh/100km' : 'L/100km'
 
   // 折线图：月度平均百公里油耗
+  // 后端 expense-stats 的 monthlyTrend 只有每月各类别金额，没有油量/里程，
+  // 因此基于已加载的 FUEL 费用记录按月计算：口径与后端一致（月内总油量 / 月内首尾里程差 × 100）
   const trendData = useMemo(() => {
     if (!stats) return []
-    return stats.monthlyTrend
-      .filter((m) => m.byCategory?.FUEL !== undefined)
-      .map((m) => {
-        // 从 FUEL 类别中算该月平均油耗（因为 service 端没把油耗作为 byCategory 子项，需要算总油量/总距离）
-        // 这里简化：直接用后端 stats.byCategory.FUEL.amount / distanceKm
-        const fuelCat = stats.byCategory?.FUEL
-        if (!fuelCat || fuelCat.distanceKm === 0) return null
-        const consumption = fuelCat.amount / fuelCat.distanceKm * 100
-        return { month: m.month, value: Number(consumption.toFixed(2)) }
-      })
-      .filter(Boolean) as Array<{ month: string; value: number }>
-  }, [stats])
+    const fuelList = expenses
+      .filter((e) => e.categoryCode === 'FUEL')
+      .filter((e) => (!stats.from || e.occurredAt >= stats.from) && (!stats.to || e.occurredAt <= stats.to))
+      .slice()
+      .sort((a, b) => (
+        a.occurredAt === b.occurredAt ? a.id - b.id : (a.occurredAt < b.occurredAt ? -1 : 1)
+      ))
+    const byMonth = new Map<string, Expense[]>()
+    for (const e of fuelList) {
+      const month = e.occurredAt.slice(0, 7)
+      const arr = byMonth.get(month)
+      if (arr) arr.push(e)
+      else byMonth.set(month, [e])
+    }
+    const out: Array<{ month: string; value: number }> = []
+    for (const [month, list] of Array.from(byMonth.entries()).sort(([a], [b]) => (a < b ? -1 : 1))) {
+      let volume = 0
+      for (const e of list) {
+        const v = Number(e.meta?.volumeL)
+        if (Number.isFinite(v)) volume += v
+      }
+      const firstKm = list[0]?.odometerKm
+      const lastKm = list[list.length - 1]?.odometerKm
+      const distance = firstKm != null && lastKm != null && lastKm > firstKm ? lastKm - firstKm : 0
+      if (distance <= 0 || volume <= 0) continue
+      out.push({ month, value: Number(((volume * 100) / distance).toFixed(2)) })
+    }
+    return out
+  }, [stats, expenses])
 
   // 按类别分组的月度趋势数据（堆叠柱状图，当前未使用，保留供未来）
   const _monthlyStackData = useMemo(() => {
@@ -671,7 +705,7 @@ export default function VehicleDetail() {
         width={960}
         destroyOnClose
       >
-        <StatsTab vehicle={vehicle} />
+        <StatsTab vehicle={vehicle} expenses={expenses} />
       </Modal>
     </Card>
   )

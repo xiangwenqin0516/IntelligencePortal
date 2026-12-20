@@ -79,7 +79,14 @@ export default function AdminUsers() {
   const onDelete = async (u: User) => {
     await userApi.delete(u.id)
     message.success('已删除')
-    load()
+    // 删除的是当前页最后一条且不在第一页时，回退一页，避免停在空页
+    const remaining = (data?.content?.length ?? 1) - 1
+    if (remaining <= 0 && page > 0) {
+      setPage(page - 1)
+      // page 变化会由 useEffect 触发重新加载
+    } else {
+      load()
+    }
   }
 
   const onUnlock = async (u: User) => {

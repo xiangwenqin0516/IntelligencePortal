@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Card, Table, Input, Switch, Space, Button, App, Tooltip, Segmented, Grid } from 'antd'
 import { SearchOutlined, EyeOutlined, CopyOutlined, EditOutlined, DeleteOutlined, PlusOutlined, ImportOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import { vaultApi } from '@/api/vault'
 import type { VaultItem, VaultApp } from '@/api/types'
 import { copyWithAutoClear } from '@/utils/clipboard'
+import { safeHttpUrl } from '@/utils/url'
 import { ResizableTitle } from '@/components/ResizableTitle'
 import dayjs from 'dayjs'
 
@@ -66,7 +67,11 @@ export default function VaultList() {
     })
   }
 
+  // 请求序号：快速切换筛选时只接受最后一次请求的响应，避免慢响应覆盖新结果
+  const loadSeqRef = useRef(0)
+
   const load = async () => {
+    const seq = ++loadSeqRef.current
     setLoading(true)
     try {
       const params: { appId?: number; keyword?: string; reveal: boolean } = { reveal: showAll }
@@ -76,10 +81,14 @@ export default function VaultList() {
         vaultApi.listItems(params),
         vaultApi.listApps(),
       ])
+      if (seq !== loadSeqRef.current) return
       setItems(list)
       setApps(appList)
+      // 列表已重新拉取（未勾选“显示所有”时密码重新打码），清空单条揭示状态，
+      // 避免眼睛图标显示为“已揭示”而密码实际是掩码
+      setRevealed(new Set())
     } finally {
-      setLoading(false)
+      if (seq === loadSeqRef.current) setLoading(false)
     }
   }
 
@@ -248,12 +257,19 @@ export default function VaultList() {
       width: colWidths.url,
       ellipsis: true,
       hidden: isMobile,
-      render: (v?: string) =>
-        v ? (
+      render: (v?: string) => {
+        if (!v) return <span className="muted">-</span>
+        const href = safeHttpUrl(v)
+        return (
           <Space size={4}>
-            <a href={v} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0 }} title={v}>
-              {v}
-            </a>
+            {href ? (
+              <a href={href} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0 }} title={v}>
+                {v}
+              </a>
+            ) : (
+              // 非 http/https 协议（javascript:、data: 等）降级为纯文本，不渲染成链接
+              <span style={{ flex: 1, minWidth: 0 }} title={v}>{v}</span>
+            )}
             <Tooltip title="复制网址">
               <Button
                 type="text"
@@ -263,9 +279,8 @@ export default function VaultList() {
               />
             </Tooltip>
           </Space>
-        ) : (
-          <span className="muted">-</span>
-        ),
+        )
+      },
     },
     {
       title: (

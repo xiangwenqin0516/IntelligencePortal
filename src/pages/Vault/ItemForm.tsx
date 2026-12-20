@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Card, Form, Input, Select, Button, Space, App, Alert } from 'antd'
+import { Card, Form, Input, Select, Button, Space, App, Alert, Skeleton, Result } from 'antd'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { vaultApi } from '@/api/vault'
 import type { VaultApp } from '@/api/types'
@@ -10,19 +10,61 @@ export default function ItemForm() {
   const initialAppId = searchParams.get('appId') ? Number(searchParams.get('appId')) : undefined
   const [apps, setApps] = useState<VaultApp[]>([])
   const [loading, setLoading] = useState(false)
+  const [appsLoading, setAppsLoading] = useState(true)
+  const [appsError, setAppsError] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
   const navigate = useNavigate()
   const { message } = App.useApp()
   const [form] = Form.useForm()
 
   useEffect(() => {
-    vaultApi.listApps().then(setApps)
-  }, [])
+    let cancelled = false
+    setAppsLoading(true)
+    setAppsError(false)
+    vaultApi.listApps()
+      .then((list) => {
+        if (!cancelled) setApps(list)
+      })
+      .catch(() => {
+        if (!cancelled) setAppsError(true)
+      })
+      .finally(() => {
+        if (!cancelled) setAppsLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [reloadKey])
 
   useEffect(() => {
     if (initialAppId) {
       form.setFieldValue('appId', initialAppId)
     }
   }, [initialAppId, form])
+
+  if (appsLoading) {
+    return <Card><Skeleton active /></Card>
+  }
+
+  if (appsError) {
+    return (
+      <Card>
+        <Result
+          status="error"
+          title="加载应用失败"
+          subTitle="无法获取应用列表，请重试。"
+          extra={
+            <Space>
+              <Button type="primary" onClick={() => setReloadKey((k) => k + 1)}>
+                重试
+              </Button>
+              <Button onClick={() => navigate('/vault')}>返回保管箱</Button>
+            </Space>
+          }
+        />
+      </Card>
+    )
+  }
 
   if (apps.length === 0) {
     return (

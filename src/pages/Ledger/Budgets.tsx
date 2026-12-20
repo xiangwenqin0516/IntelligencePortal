@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   App, Button, Card, DatePicker, Empty, Form, InputNumber, Modal, Popconfirm,
   Progress, Select, Space, Switch, Table, Tag,
@@ -129,7 +129,7 @@ export default function LedgerBudgets() {
     }
   }
 
-  const columns = useMemo(() => [
+  const columns = [
     {
       title: '名称',
       key: 'name',
@@ -213,7 +213,7 @@ export default function LedgerBudgets() {
         </Space>
       ),
     },
-  ], [])
+  ]
 
   return (
     <Card

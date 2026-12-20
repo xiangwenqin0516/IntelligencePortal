@@ -18,12 +18,60 @@ import LedgerStats from '@/pages/Ledger/Stats'
 import LedgerBudgets from '@/pages/Ledger/Budgets'
 import LedgerCategories from '@/pages/Ledger/Categories'
 import LedgerAccounts from '@/pages/Ledger/Accounts'
+import { useEffect, useState } from 'react'
 import { useAuthStore } from '@/store/authStore'
-import { Result, Button } from 'antd'
+import type { User } from '@/api/types'
+import { Result, Button, Spin } from 'antd'
+
+// 每个 token 只向服务端刷新一次用户信息（角色/禁用状态以服务端为准），
+// 模块级缓存同时避免嵌套的 ProtectedRoute 重复请求
+let refreshedToken: string | null = null
+let refreshPromise: Promise<User> | null = null
+
+function ensureFreshUser(token: string, fetchMe: () => Promise<User>): Promise<User> {
+  if (refreshedToken === token && refreshPromise) return refreshPromise
+  refreshedToken = token
+  refreshPromise = fetchMe().catch((e) => {
+    refreshedToken = null
+    refreshPromise = null
+    throw e
+  })
+  return refreshPromise
+}
 
 function ProtectedRoute({ children, requireAdmin = false }: { children: React.ReactNode; requireAdmin?: boolean }) {
-  const { token, user } = useAuthStore()
+  const { token, user, fetchMe, logout } = useAuthStore()
+  // 已有 token 且本 token 尚未刷新过用户信息时，先等 /auth/me 返回再判断权限
+  const [refreshing, setRefreshing] = useState(() => !!token && refreshedToken !== token)
+
+  useEffect(() => {
+    if (!token) {
+      setRefreshing(false)
+      return
+    }
+    let cancelled = false
+    setRefreshing(true)
+    ensureFreshUser(token, fetchMe)
+      .catch(() => {
+        // 401 由 axios 拦截器清理并跳转；其它失败也走登出逻辑，避免用过期本地用户信息继续访问
+        if (!cancelled) logout()
+      })
+      .finally(() => {
+        if (!cancelled) setRefreshing(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [token, fetchMe, logout])
+
   if (!token) return <Navigate to="/login" replace />
+  if (refreshing) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
+        <Spin size="large" />
+      </div>
+    )
+  }
   if (requireAdmin && user?.role !== 'ADMIN') {
     return (
       <Result

@@ -15,16 +15,19 @@ export default function Profile() {
   // ---------- 微信绑定 ----------
   const [binding, setBinding] = useState<WxBinding | null>(null)
   const [bindingLoading, setBindingLoading] = useState(false)
+  const [bindingError, setBindingError] = useState(false)
   const [unbindOpen, setUnbindOpen] = useState(false)
   const [unbindSubmitting, setUnbindSubmitting] = useState(false)
   const [unbindForm] = Form.useForm()
 
   const loadBinding = async () => {
     setBindingLoading(true)
+    setBindingError(false)
     try {
       setBinding(await accountApi.wxBinding())
     } catch {
-      // 业务错误由 axios 拦截器统一提示
+      // 业务错误由 axios 拦截器统一提示，这里保留失败态供用户重试
+      setBindingError(true)
     } finally {
       setBindingLoading(false)
     }
@@ -98,7 +101,14 @@ export default function Profile() {
       >
         <Descriptions column={1} bordered size="middle">
           <Descriptions.Item label="绑定状态">
-            {binding === null ? (
+            {bindingError ? (
+              <Space size={8}>
+                <Tag color="red">加载失败</Tag>
+                <Button size="small" type="link" onClick={loadBinding} loading={bindingLoading}>
+                  重试
+                </Button>
+              </Space>
+            ) : binding === null ? (
               <Tag>加载中…</Tag>
             ) : binding.bound ? (
               <Tag color="green">已绑定</Tag>
@@ -120,7 +130,7 @@ export default function Profile() {
         <Space style={{ marginTop: 16 }}>
           <Button
             danger
-            disabled={!binding?.bound || !binding?.canUnbind}
+            disabled={bindingError || bindingLoading || !binding?.bound || !binding?.canUnbind}
             onClick={() => setUnbindOpen(true)}
           >
             解绑微信

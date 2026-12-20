@@ -85,6 +85,7 @@ export default function AdminGroups() {
           okText: '添加',
           cancelText: '取消',
           onOk: () => resolve(selected),
+          onCancel: () => resolve(undefined),
         })
       })
       if (!result) return

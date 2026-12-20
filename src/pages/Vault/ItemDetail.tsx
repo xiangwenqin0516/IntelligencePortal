@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Card, Form, Select, Input, Button, Space, App, Skeleton, Tag } from 'antd'
+import { Card, Form, Select, Input, Button, Space, App, Skeleton, Tag, Result } from 'antd'
 import { useNavigate, useParams } from 'react-router-dom'
 import { vaultApi } from '@/api/vault'
 import type { VaultApp, VaultItem } from '@/api/types'
@@ -13,22 +13,43 @@ export default function ItemDetail() {
   const [item, setItem] = useState<VaultItem | null>(null)
   const [apps, setApps] = useState<VaultApp[]>([])
   const [loading, setLoading] = useState(false)
+  const [fetching, setFetching] = useState(true)
+  const [loadError, setLoadError] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
   const [form] = Form.useForm()
 
   useEffect(() => {
-    if (!itemId) return
-    Promise.all([vaultApi.getItem(itemId), vaultApi.listApps()]).then(([it, list]) => {
-      setItem(it)
-      setApps(list)
-      form.setFieldsValue({
-        appId: it.appId,
-        username: it.username,
-        password: it.password === '******' ? '' : it.password,  // 留空让用户填新密码
-        url: it.url,
-        notes: it.notes,
+    if (!itemId) {
+      setFetching(false)
+      setLoadError(true)
+      return
+    }
+    let cancelled = false
+    setFetching(true)
+    setLoadError(false)
+    Promise.all([vaultApi.getItem(itemId), vaultApi.listApps()])
+      .then(([it, list]) => {
+        if (cancelled) return
+        setItem(it)
+        setApps(list)
+        form.setFieldsValue({
+          appId: it.appId,
+          username: it.username,
+          password: it.password === '******' ? '' : it.password,  // 留空让用户填新密码
+          url: it.url,
+          notes: it.notes,
+        })
       })
-    })
-  }, [itemId, form])
+      .catch(() => {
+        if (!cancelled) setLoadError(true)
+      })
+      .finally(() => {
+        if (!cancelled) setFetching(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [itemId, form, reloadKey])
 
   const onFinish = async (values: {
     appId: number
@@ -70,7 +91,26 @@ export default function ItemDetail() {
     })
   }
 
-  if (!item) return <Skeleton active />
+  if (fetching) return <Card><Skeleton active /></Card>
+  if (loadError || !item) {
+    return (
+      <Card>
+        <Result
+          status="error"
+          title="加载失败"
+          subTitle="条目不存在或加载出错，请重试。"
+          extra={
+            <Space>
+              <Button type="primary" onClick={() => setReloadKey((k) => k + 1)}>
+                重试
+              </Button>
+              <Button onClick={() => navigate('/vault')}>返回保管箱</Button>
+            </Space>
+          }
+        />
+      </Card>
+    )
+  }
 
   return (
     <Card

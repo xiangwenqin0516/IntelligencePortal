@@ -15,6 +15,7 @@ import type {
   ImportCandidate, ImportCommitResponse, ImportUploadResponse, VaultApp,
 } from '@/api/types'
 import { copyWithAutoClear } from '@/utils/clipboard'
+import { safeHttpUrl } from '@/utils/url'
 
 const { Step } = Steps
 const { TextArea } = Input
@@ -237,13 +238,19 @@ function ReviewStep(props: {
     {
       title: '网址',
       width: 200,
-      render: (_: unknown, r: ImportCandidate) => (
-        <Input
-          value={r.url ?? ''}
-          onChange={(e: any) => updateField(r.tempId, 'url', e.target.value)}
-          placeholder="https://..."
-        />
-      ),
+      render: (_: unknown, r: ImportCandidate) => {
+        const invalidUrl = !!r.url && !safeHttpUrl(r.url)
+        return (
+          <Tooltip title={invalidUrl ? '仅 http:// 或 https:// 链接会在列表中作为可点击链接，其它将按纯文本保存' : undefined}>
+            <Input
+              value={r.url ?? ''}
+              onChange={(e: any) => updateField(r.tempId, 'url', e.target.value)}
+              placeholder="https://..."
+              status={invalidUrl ? 'warning' : undefined}
+            />
+          </Tooltip>
+        )
+      },
     },
     {
       title: '备注',
@@ -433,18 +440,26 @@ export default function Import() {
       message.warning('请至少选择一项')
       return
     }
+    const picked = candidates.filter((c) => selected.has(c.tempId))
+    const invalid = picked.filter(
+      (c) => !c.appName?.trim() || !c.username?.trim() || !c.password?.trim(),
+    )
+    if (invalid.length > 0) {
+      message.warning(
+        `有 ${invalid.length} 条缺少应用名 / 用户名 / 密码，请补全或取消勾选后再导入`,
+      )
+      return
+    }
     setCommitting(true)
     try {
-      const items = candidates
-        .filter((c) => selected.has(c.tempId))
-        .map((c, i) => ({
-          tempId: i,
-          appName: c.appName,
-          username: c.username,
-          password: c.password,
-          url: c.url,
-          notes: c.notes,
-        }))
+      const items = picked.map((c, i) => ({
+        tempId: i,
+        appName: c.appName.trim(),
+        username: c.username.trim(),
+        password: c.password,
+        url: c.url,
+        notes: c.notes,
+      }))
       const res = await vaultApi.commitImport(items)
       setResult(res)
       setStep(2)

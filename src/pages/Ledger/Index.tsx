@@ -32,6 +32,11 @@ type EntryFormValues = {
 /** 严格模式：余额不足时后端直接拒绝（allowNegative=false） */
 const STRICT_KEY = 'ledger_strict_balance'
 
+/** 扩展字段值是否视为“未填写” */
+function isEmptyMetaValue(v: unknown): boolean {
+  return v === undefined || v === null || (typeof v === 'string' && v.trim() === '')
+}
+
 export default function LedgerIndex() {
   const { message } = App.useApp()
   const navigate = useNavigate()
@@ -53,6 +58,7 @@ export default function LedgerIndex() {
   const [editing, setEditing] = useState<LedgerEntry | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [formType, setFormType] = useState<'EXPENSE' | 'INCOME' | 'TRANSFER'>('EXPENSE')
+  const [categoryCode, setCategoryCode] = useState<string | undefined>(undefined)
   const [metaValues, setMetaValues] = useState<Record<string, any>>({})
 
   const range = useMemo(() => monthRange(month), [month])
@@ -102,6 +108,7 @@ export default function LedgerIndex() {
   const openCreate = () => {
     setEditing(null)
     setFormType('EXPENSE')
+    setCategoryCode(undefined)
     setMetaValues({})
     form.resetFields()
     form.setFieldsValue({
@@ -116,6 +123,7 @@ export default function LedgerIndex() {
   const openEdit = (e: LedgerEntry) => {
     setEditing(e)
     setFormType(e.type)
+    setCategoryCode(e.categoryCode === 'TRANSFER' ? undefined : e.categoryCode)
     setMetaValues({ ...(e.meta || {}) })
     form.resetFields()
     form.setFieldsValue({
@@ -133,10 +141,12 @@ export default function LedgerIndex() {
     setModalOpen(true)
   }
 
+  // antd Form 字段变化不会触发父组件重渲染；categoryCode 由 state 镜像（onValuesChange + 打开弹窗时同步），
+  // 驱动当前类别 schema 重算（不用 Form.useWatch 是因为 Form 在 destroyOnClose Modal 内延迟挂载，
+  // useWatch 首次打开时不会重新注册监听）
   const selectedCategory = useMemo(
-    () => categories.find((c) => c.code === form.getFieldValue('categoryCode')),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [categories, modalOpen, formType],
+    () => categories.find((c) => c.code === categoryCode),
+    [categories, categoryCode],
   )
 
   const metaFields: LedgerMetaField[] = useMemo(() => {
@@ -151,6 +161,12 @@ export default function LedgerIndex() {
 
   const onSubmit = async () => {
     const v = await form.validateFields()
+    // 扩展字段是受控 state，不走 antd Form 校验，提交前单独校验 required
+    const missingMeta = metaFields.filter((f) => f.required && isEmptyMetaValue(metaValues[f.key]))
+    if (missingMeta.length > 0) {
+      message.warning(`请填写扩展字段：${missingMeta.map((f) => f.label).join('、')}`)
+      return
+    }
     const payload: LedgerEntryRequest = {
       accountId: v.accountId as number,
       categoryCode: v.type === 'TRANSFER' ? 'TRANSFER' : (v.categoryCode as string),
@@ -429,13 +445,25 @@ export default function LedgerIndex() {
         width={620}
         destroyOnClose
       >
-        <Form form={form} layout="vertical" preserve={false}>
+        <Form
+          form={form}
+          layout="vertical"
+          preserve={false}
+          onValuesChange={(changed) => {
+            // 用户切换类别时同步当前类别并清理旧类别的扩展字段值，避免残留到新类别
+            if ('categoryCode' in changed) {
+              setCategoryCode(changed.categoryCode)
+              setMetaValues({})
+            }
+          }}
+        >
           <Row gutter={12}>
             <Col span={8}>
               <Form.Item label="类型" name="type" rules={[{ required: true }]}>
                 <Select
                   onChange={(v) => {
                     setFormType(v)
+                    setCategoryCode(undefined)
                     setMetaValues({})
                     form.setFieldValue('categoryCode', undefined)
                   }}
@@ -541,9 +569,7 @@ export default function LedgerIndex() {
                     <Form.Item
                       label={f.label + (f.unit ? `（${f.unit}）` : '')}
                       validateStatus={
-                        f.required && (metaValues[f.key] === undefined || metaValues[f.key] === '')
-                          ? 'error'
-                          : undefined
+                        f.required && isEmptyMetaValue(metaValues[f.key]) ? 'error' : undefined
                       }
                     >
                       {f.type === 'boolean' ? (

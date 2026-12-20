@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   App, Button, Card, Empty, Form, Input, Modal, Popconfirm, Space, Table, Tabs, Tag,
 } from 'antd'
@@ -85,7 +85,7 @@ export default function LedgerCategories() {
     }
   }
 
-  const columns = useMemo(() => [
+  const columns = [
     {
       title: '图标',
       dataIndex: 'icon',
@@ -149,7 +149,7 @@ export default function LedgerCategories() {
         </Space>
       ),
     },
-  ], [])
+  ]
 
   return (
     <Card
