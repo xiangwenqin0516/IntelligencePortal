@@ -1,7 +1,9 @@
-import { useState } from 'react'
-import { Card, Descriptions, Form, Input, Button, App, Tag, Space } from 'antd'
+import { useEffect, useState } from 'react'
+import { Card, Descriptions, Form, Input, Button, App, Tag, Space, Alert, Modal } from 'antd'
 import { useAuthStore } from '@/store/authStore'
 import { authApi } from '@/api/auth'
+import { accountApi } from '@/api/account'
+import type { WxBinding } from '@/api/types'
 import PasswordField from '@/components/PasswordField'
 
 export default function Profile() {
@@ -9,6 +11,41 @@ export default function Profile() {
   const [form] = Form.useForm()
   const [loading, setLoading] = useState(false)
   const { message, modal } = App.useApp()
+
+  // ---------- 微信绑定 ----------
+  const [binding, setBinding] = useState<WxBinding | null>(null)
+  const [bindingLoading, setBindingLoading] = useState(false)
+  const [unbindOpen, setUnbindOpen] = useState(false)
+  const [unbindSubmitting, setUnbindSubmitting] = useState(false)
+  const [unbindForm] = Form.useForm()
+
+  const loadBinding = async () => {
+    setBindingLoading(true)
+    try {
+      setBinding(await accountApi.wxBinding())
+    } catch {
+      // 业务错误由 axios 拦截器统一提示
+    } finally {
+      setBindingLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadBinding()
+  }, [])
+
+  const onUnbind = async (values: { password: string }) => {
+    setUnbindSubmitting(true)
+    try {
+      await accountApi.wxUnbind(values.password)
+      message.success('已解绑微信')
+      setUnbindOpen(false)
+      unbindForm.resetFields()
+      await loadBinding()
+    } finally {
+      setUnbindSubmitting(false)
+    }
+  }
 
   const onChangePassword = async (values: { oldPassword: string; newPassword: string }) => {
     setLoading(true)
@@ -48,6 +85,50 @@ export default function Profile() {
           <Descriptions.Item label="注册时间">{user?.createdAt}</Descriptions.Item>
           <Descriptions.Item label="最后登录">{user?.lastLoginAt || '-'}</Descriptions.Item>
         </Descriptions>
+      </Card>
+
+      <Card
+        title="微信绑定"
+        style={{ marginBottom: 16 }}
+        extra={
+          <Button size="small" onClick={loadBinding} loading={bindingLoading}>
+            刷新
+          </Button>
+        }
+      >
+        <Descriptions column={1} bordered size="middle">
+          <Descriptions.Item label="绑定状态">
+            {binding === null ? (
+              <Tag>加载中…</Tag>
+            ) : binding.bound ? (
+              <Tag color="green">已绑定</Tag>
+            ) : (
+              <Tag>未绑定</Tag>
+            )}
+          </Descriptions.Item>
+          <Descriptions.Item label="绑定时间">{binding?.wxBoundAt || '-'}</Descriptions.Item>
+        </Descriptions>
+
+        <Alert
+          style={{ marginTop: 16 }}
+          type="info"
+          showIcon
+          message="绑定操作需在微信小程序内完成"
+          description="Web 端没有 wx.login()，拿不到微信登录凭证，因此这里只能查看状态和解绑。绑定后可用微信一键登录本账号。"
+        />
+
+        <Space style={{ marginTop: 16 }}>
+          <Button
+            danger
+            disabled={!binding?.bound || !binding?.canUnbind}
+            onClick={() => setUnbindOpen(true)}
+          >
+            解绑微信
+          </Button>
+          {binding?.bound && !binding.canUnbind && (
+            <span className="muted">当前账号没有可用登录密码，解绑后将无法登录</span>
+          )}
+        </Space>
       </Card>
 
       <Card title="修改密码">
@@ -96,6 +177,36 @@ export default function Profile() {
           </Form.Item>
         </Form>
       </Card>
+
+      <Modal
+        open={unbindOpen}
+        title="解绑微信"
+        okText="确认解绑"
+        okButtonProps={{ danger: true, loading: unbindSubmitting }}
+        cancelText="取消"
+        onCancel={() => {
+          setUnbindOpen(false)
+          unbindForm.resetFields()
+        }}
+        onOk={() => unbindForm.submit()}
+        destroyOnClose
+      >
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="解绑后这个微信号将无法再一键登录本账号，需要用用户名密码登录。"
+        />
+        <Form form={unbindForm} layout="vertical" onFinish={onUnbind}>
+          <Form.Item
+            name="password"
+            label="当前密码"
+            rules={[{ required: true, message: '请输入当前密码' }]}
+          >
+            <Input.Password autoComplete="current-password" placeholder="用于确认是本人操作" />
+          </Form.Item>
+        </Form>
+      </Modal>
     </div>
   )
 }

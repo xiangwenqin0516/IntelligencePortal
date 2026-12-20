@@ -52,6 +52,14 @@ export interface LoginResult {
   user: User
 }
 
+/** 微信绑定状态（后端刻意不回显 openid / unionid） */
+export interface WxBinding {
+  bound: boolean
+  wxBoundAt?: string
+  /** 账号是否还有可用登录密码；为 false 时不允许解绑 */
+  canUnbind: boolean
+}
+
 // ============== 油耗记账（P9）==============
 export type FuelType =
   | 'GASOLINE_92'
