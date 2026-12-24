@@ -6,7 +6,7 @@ import { vaultApi } from '@/api/vault'
 import type { VaultApp, VaultItem } from '@/api/types'
 import PasswordField from '@/components/PasswordField'
 import { generateStrongPassword } from '@/utils/password'
-import { copyWithAutoClear } from '@/utils/clipboard'
+import { autoClearSupported, copyWithAutoClear } from '@/utils/clipboard'
 
 /**
  * TOTP 验证码区块：进入时拉取一次，之后本地每秒倒计时，
@@ -90,8 +90,11 @@ function TotpPanel({ itemId }: { itemId: number }) {
             disabled={!code}
             onClick={async () => {
               const ok = await copyWithAutoClear(code)
-              if (ok) message.success('已复制到剪贴板，30 秒后自动清空')
-              else message.error('复制失败')
+              if (ok) {
+                message.success(
+                  autoClearSupported() ? '已复制到剪贴板，30 秒后自动清空' : '已复制到剪贴板'
+                )
+              } else message.error('复制失败')
             }}
           >
             复制

@@ -4,7 +4,7 @@ import { SearchOutlined, EyeOutlined, CopyOutlined, EditOutlined, DeleteOutlined
 import { useNavigate } from 'react-router-dom'
 import { vaultApi } from '@/api/vault'
 import type { VaultItem, VaultApp } from '@/api/types'
-import { copyWithAutoClear } from '@/utils/clipboard'
+import { autoClearSupported, copyWithAutoClear } from '@/utils/clipboard'
 import { safeHttpUrl } from '@/utils/url'
 import { ResizableTitle } from '@/components/ResizableTitle'
 import dayjs from 'dayjs'
@@ -148,14 +148,22 @@ export default function VaultList() {
       }
     }
     const ok = await copyWithAutoClear(pwd)
-    if (ok) message.success('密码已复制，30 秒后自动清空剪贴板')
-    else message.error('复制失败')
+    if (ok) {
+      message.success(
+        autoClearSupported() ? '密码已复制，30 秒后自动清空剪贴板' : '密码已复制'
+      )
+    } else message.error('复制失败')
   }
 
   const copyText = async (text: string, label: string) => {
     const ok = await copyWithAutoClear(text)
-    if (ok) message.success(`${label}已复制，30 秒后自动清空剪贴板`)
-    else message.error('复制失败')
+    if (ok) {
+      message.success(
+        autoClearSupported()
+          ? `${label}已复制，30 秒后自动清空剪贴板`
+          : `${label}已复制`
+      )
+    } else message.error('复制失败')
   }
 
   // 切换"显示所有"时强制刷新列表

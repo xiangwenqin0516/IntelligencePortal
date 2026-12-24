@@ -4,7 +4,7 @@ import { Input, Button, Space } from 'antd'
 type InputProps = any
 import { CopyOutlined } from '@ant-design/icons'
 import { message } from 'antd'
-import { copyWithAutoClear } from '@/utils/clipboard'
+import { autoClearSupported, copyWithAutoClear } from '@/utils/clipboard'
 
 interface PasswordFieldProps extends Omit<InputProps, 'value' | 'onChange'> {
   value?: string
@@ -46,8 +46,11 @@ export default function PasswordField({
           icon={<CopyOutlined />}
           onClick={async () => {
             const ok = await copyWithAutoClear(value)
-            if (ok) message.success('已复制到剪贴板，30 秒后自动清空')
-            else message.error('复制失败')
+            if (ok) {
+              message.success(
+                autoClearSupported() ? '已复制到剪贴板，30 秒后自动清空' : '已复制到剪贴板'
+              )
+            } else message.error('复制失败')
           }}
         />
       )}
