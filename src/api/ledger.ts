@@ -77,6 +77,44 @@ export const ledgerApi = {
       .post<ApiResponse<import('./types').LedgerQuickParseResult>>('/ledger/quick-parse', { text })
       .then((r) => r.data.data),
 
+  // ---------- 粘贴支付截图识别（OCR + 一句话解析，仅解析，保存仍走 createEntry） ----------
+  // OCR + 模型解析耗时长，单独放宽超时；错误由拦截器统一 toast（与文本解析一致）
+  quickParseImage: (file: File) => {
+    const form = new FormData()
+    form.append('image', file)
+    return http
+      .post<ApiResponse<import('./types').LedgerQuickParseImageResult>>(
+        '/ledger/quick-parse-image',
+        form,
+        {
+          headers: { 'Content-Type': 'multipart/form-data' },
+          timeout: 60000,
+        },
+      )
+      .then((r) => r.data.data)
+  },
+
+  // ---------- AI 问账 ----------
+  // skipErrorToast：失败原因由页面用 Alert 完整展示（与保管箱粘贴导入一致）
+  ask: (question: string) =>
+    http
+      .post<ApiResponse<import('./types').LedgerAskResult>>(
+        '/ledger/ask',
+        { question },
+        { skipErrorToast: true, timeout: 60000 },
+      )
+      .then((r) => r.data.data),
+
+  // ---------- 周报 / 月报 ----------
+  report: (period: import('./types').LedgerReportPeriod, date?: string) =>
+    http
+      .get<ApiResponse<import('./types').LedgerReport>>('/ledger/report', {
+        params: date ? { period, date } : { period },
+        skipErrorToast: true,
+        timeout: 60000,
+      })
+      .then((r) => r.data.data),
+
   // ---------- 统计 ----------
   stats: (params?: { from?: string; to?: string; accountId?: number }) =>
     http.get<ApiResponse<LedgerStats>>('/ledger/stats', { params }).then((r) => r.data.data),

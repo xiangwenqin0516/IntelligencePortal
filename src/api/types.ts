@@ -156,6 +156,8 @@ export interface ImportFuelCsvResponse {
   totalRows: number
   imported: number
   skipped: number
+  /** 因重复（同日期 + 同里程）被跳过的条数 */
+  duplicates: number
   skippedReasons: string[]
   importedRows: Array<{ id: number; recordDate: string; odometerKm: string }>
 }
@@ -681,4 +683,148 @@ export interface LedgerQuickParseResult {
   occurredAt: string
   description?: string | null
   merchant?: string | null
+}
+
+/** 与后端 DTO 同名，字段与 LedgerQuickParseResult 完全一致 */
+export type LedgerQuickParseResponse = LedgerQuickParseResult
+
+/** 粘贴支付截图识别：OCR 文字 + 与一句话解析同结构的结果 */
+export interface LedgerQuickParseImageResult {
+  ocrText: string
+  parsed: LedgerQuickParseResponse
+}
+
+// ============== 记账本：AI 问账 + 周报月报 ==============
+
+export interface LedgerAskResult {
+  question: string
+  answer: string
+  from?: string | null
+  to?: string | null
+  totalIncome: number
+  totalExpense: number
+  balance: number
+  count: number
+}
+
+export type LedgerReportPeriod = 'weekly' | 'monthly'
+
+export interface LedgerReportTopCategory {
+  code: string
+  name: string
+  icon?: string | null
+  amount: number
+  percent: number
+  count: number
+}
+
+export interface LedgerReport {
+  period: LedgerReportPeriod
+  from: string
+  to: string
+  title: string
+  totalIncome: number
+  totalExpense: number
+  balance: number
+  count: number
+  avgExpensePerDay: number
+  topCategories: LedgerReportTopCategory[]
+  narrative: string
+  generatedAt: string
+}
+
+// ============== 订阅与会员（subscription）==============
+
+export type SubscriptionCycle = 'MONTHLY' | 'QUARTERLY' | 'YEARLY' | 'ONCE'
+
+export const SUBSCRIPTION_CYCLE_LABEL: Record<SubscriptionCycle, string> = {
+  MONTHLY: '每月',
+  QUARTERLY: '每季度',
+  YEARLY: '每年',
+  ONCE: '一次性',
+}
+
+export interface Subscription {
+  id: number
+  name: string
+  amount: number
+  cycle: SubscriptionCycle
+  nextRenewAt?: string | null
+  daysLeft?: number | null
+  status: PlanStatus
+  autoRenew: boolean
+  category?: string | null
+  remindDays: number
+  enabled: boolean
+  note?: string | null
+  yearlyCost: number
+}
+
+export interface SubscriptionRequest {
+  name: string
+  amount: number
+  cycle: SubscriptionCycle
+  /** 'YYYY-MM-DD'，空则传 undefined（不参与到期提醒） */
+  nextRenewAt?: string
+  autoRenew: boolean
+  category?: string
+  remindDays: number
+  enabled: boolean
+  note?: string
+}
+
+// ============== 证件卡包（doc-card）==============
+
+export type DocType =
+  | 'ID_CARD'
+  | 'PASSPORT'
+  | 'DRIVER_LICENSE'
+  | 'BANK_CARD'
+  | 'SOCIAL_SECURITY'
+  | 'VEHICLE_LICENSE'
+  | 'OTHER'
+
+export const DOC_TYPE_LABEL: Record<DocType, string> = {
+  ID_CARD: '身份证',
+  PASSPORT: '护照',
+  DRIVER_LICENSE: '驾驶证',
+  BANK_CARD: '银行卡',
+  SOCIAL_SECURITY: '社保卡',
+  VEHICLE_LICENSE: '行驶证',
+  OTHER: '其他',
+}
+
+export interface DocCard {
+  id: number
+  name: string
+  docType: DocType
+  docTypeLabel?: string | null
+  holderName?: string | null
+  /** 是否保存了号码（为 false 时没有「查看号码」） */
+  hasNumber: boolean
+  numberMasked?: string | null
+  issuedAt?: string | null
+  expiresAt?: string | null
+  daysLeft?: number | null
+  status: PlanStatus
+  remindDays: number
+  enabled: boolean
+  notes?: string | null
+}
+
+export interface DocCardRequest {
+  name: string
+  docType: DocType
+  holderName?: string
+  /** 修改时：undefined/null = 不改号码，'' = 清空号码 */
+  number?: string
+  issuedAt?: string
+  expiresAt?: string
+  remindDays: number
+  enabled: boolean
+  notes?: string
+}
+
+export interface DocCardRevealResponse {
+  number: string
 }

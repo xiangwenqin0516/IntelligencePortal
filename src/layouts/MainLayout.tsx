@@ -24,6 +24,9 @@ import {
   ScheduleOutlined,
   FormOutlined,
   ToolOutlined,
+  CreditCardOutlined,
+  RobotOutlined,
+  IdcardOutlined,
 } from '@ant-design/icons'
 import { useState, useEffect } from 'react'
 import { useAuthStore } from '@/store/authStore'
@@ -47,6 +50,9 @@ const PAGE_TITLES: Record<string, string> = {
   '/ledger/accounts': '账户管理',
   '/ledger/bills': '周期账单',
   '/ledger/quick': '粘贴记账',
+  '/ledger/subscriptions': '订阅与会员',
+  '/ledger/ai': 'AI 问账',
+  '/docs': '证件卡包',
   '/admin/users': '用户管理',
   '/admin/groups': '用户组',
   '/profile': '个人中心',
@@ -127,7 +133,14 @@ export default function MainLayout() {
         { key: '/ledger/accounts', icon: <WalletOutlined />, label: '账户管理' },
         { key: '/ledger/bills', icon: <ScheduleOutlined />, label: '周期账单' },
         { key: '/ledger/quick', icon: <FormOutlined />, label: '粘贴记账' },
+        { key: '/ledger/subscriptions', icon: <CreditCardOutlined />, label: '订阅与会员' },
+        { key: '/ledger/ai', icon: <RobotOutlined />, label: 'AI 问账' },
       ],
+    },
+    {
+      key: '/docs',
+      icon: <IdcardOutlined />,
+      label: '证件卡包',
     },
     ...(isAdmin
       ? [

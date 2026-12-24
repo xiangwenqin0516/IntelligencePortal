@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import {
   Card, Table, Button, Space, App, Modal, Form, Input, InputNumber, DatePicker, Select,
   Popconfirm, Tag, Statistic, Row, Col, Empty, Spin, Switch,
 } from 'antd'
 import {
   PlusOutlined, ArrowLeftOutlined, CarOutlined, DollarOutlined, ThunderboltOutlined,
-  LineChartOutlined, EditOutlined, DeleteOutlined,
+  LineChartOutlined, EditOutlined, DeleteOutlined, UploadOutlined,
 } from '@ant-design/icons'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Line } from '@ant-design/plots'
@@ -453,6 +453,11 @@ export default function VehicleDetail() {
   const [editing, setEditing] = useState<Expense | null>(null)
   const [statsOpen, setStatsOpen] = useState(false)
   const [defaultCategoryCode, setDefaultCategoryCode] = useState<string | undefined>(undefined)
+  // 小熊油耗导入：文件选择 + 跳过原因弹窗
+  const [importing, setImporting] = useState(false)
+  const [skippedOpen, setSkippedOpen] = useState(false)
+  const [skippedReasons, setSkippedReasons] = useState<string[]>([])
+  const importInputRef = useRef<HTMLInputElement>(null)
 
   const loadAll = async () => {
     setLoading(true)
@@ -492,6 +497,33 @@ export default function VehicleDetail() {
       message.success('已删除')
       loadAll()
     } catch {}
+  }
+
+  // 导入小熊油耗（.xlsx / .csv）：成功后刷新加油记录列表与统计
+  const onPickImportFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    // 清空 input 的值，保证同一文件再次选择也能触发 change
+    e.target.value = ''
+    if (!file) return
+    setImporting(true)
+    try {
+      const res = await fuelApi.importCsv(vehicleId, file)
+      // 后端旧版本可能还没有 duplicates 字段，缺省按 0 处理
+      const duplicates = Number(res.duplicates ?? 0)
+      message.success(
+        `导入 ${res.imported} 条，跳过重复 ${duplicates} 条，失败 ${res.skipped} 条`,
+      )
+      const reasons = res.skippedReasons || []
+      if (reasons.length > 0) {
+        setSkippedReasons(reasons)
+        setSkippedOpen(true)
+      }
+      await loadAll()
+    } catch {
+      /* 错误已统一处理 */
+    } finally {
+      setImporting(false)
+    }
   }
 
   const openAdd = (categoryCode?: string) => {
@@ -626,10 +658,24 @@ export default function VehicleDetail() {
         </Space>
       }
       extra={
-        <Space>
+        <Space wrap>
           <Button icon={<LineChartOutlined />} onClick={() => setStatsOpen(true)}>
             详细统计
           </Button>
+          <Button
+            icon={<UploadOutlined />}
+            loading={importing}
+            onClick={() => importInputRef.current?.click()}
+          >
+            导入小熊油耗
+          </Button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".xlsx,.csv"
+            style={{ display: 'none' }}
+            onChange={onPickImportFile}
+          />
           <Button type="primary" icon={<PlusOutlined />} onClick={() => openAdd()}>
             记一笔
           </Button>
@@ -706,6 +752,35 @@ export default function VehicleDetail() {
         destroyOnClose
       >
         <StatsTab vehicle={vehicle} expenses={expenses} />
+      </Modal>
+
+      {/* 小熊油耗导入：部分行被跳过时展示原因（前 20 条） */}
+      <Modal
+        title="部分记录未导入"
+        open={skippedOpen}
+        onCancel={() => setSkippedOpen(false)}
+        footer={<Button onClick={() => setSkippedOpen(false)}>知道了</Button>}
+        width={560}
+        destroyOnClose
+      >
+        <div style={{ marginBottom: 8, color: 'rgba(0,0,0,0.65)', fontSize: 13 }}>
+          共 {skippedReasons.length} 条未导入，以下为
+          {skippedReasons.length > 20 ? '前 20 条' : '全部'}原因：
+        </div>
+        <ul
+          style={{
+            maxHeight: 320,
+            overflow: 'auto',
+            margin: 0,
+            paddingLeft: 20,
+            fontSize: 13,
+            lineHeight: 1.7,
+          }}
+        >
+          {skippedReasons.slice(0, 20).map((reason, i) => (
+            <li key={i} style={{ marginBottom: 2, wordBreak: 'break-all' }}>{reason}</li>
+          ))}
+        </ul>
       </Modal>
     </Card>
   )

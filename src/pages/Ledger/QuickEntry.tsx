@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import {
   App, Button, Card, Col, DatePicker, Empty, Form, Input, InputNumber, Row, Select,
   Space, Spin, Tag,
 } from 'antd'
-import { ArrowLeftOutlined, CheckOutlined, ThunderboltOutlined } from '@ant-design/icons'
+import {
+  ArrowLeftOutlined, CheckOutlined, FileImageOutlined, ThunderboltOutlined,
+} from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useNavigate } from 'react-router-dom'
 import { ledgerApi } from '@/api/ledger'
@@ -33,8 +35,12 @@ export default function LedgerQuickEntry() {
 
   const [text, setText] = useState('')
   const [parsing, setParsing] = useState(false)
+  const [imageParsing, setImageParsing] = useState(false)
+  // 图片识别返回的 OCR 原文；文本解析时为 null（不展示）
+  const [ocrText, setOcrText] = useState<string | null>(null)
   const [result, setResult] = useState<LedgerQuickParseResult | null>(null)
   const [saving, setSaving] = useState(false)
+  const imageInputRef = useRef<HTMLInputElement>(null)
 
   const [accounts, setAccounts] = useState<LedgerAccount[]>([])
   const [categories, setCategories] = useState<LedgerCategory[]>([])
@@ -55,6 +61,31 @@ export default function LedgerQuickEntry() {
     }
   }, [])
 
+  // 把解析结果回填成草稿（文本解析与图片识别的 parsed 结构完全一致）
+  const applyParsed = async (r: LedgerQuickParseResult) => {
+    // 解析可能比类别/账户列表先返回，这里兜底再拉一次，保证预填的下拉值能显示成名称
+    let accs = accounts
+    let cats = categories
+    if (accs.length === 0 || cats.length === 0) {
+      const [a, c] = await Promise.all([ledgerApi.listAccounts(), ledgerApi.listCategories()])
+      accs = a
+      cats = c
+      setAccounts(a)
+      setCategories(c)
+    }
+    setResult(r)
+    form.resetFields()
+    form.setFieldsValue({
+      amount: r.amount != null ? Number(r.amount) : undefined,
+      categoryCode: cats.some((c) => c.code === r.categoryCode) ? r.categoryCode : undefined,
+      accountId: accs.some((a) => a.id === r.accountId) ? r.accountId : accs[0]?.id,
+      paymentMethod: (r.paymentMethod || undefined) as LedgerPaymentMethod | undefined,
+      occurredAt: r.occurredAt ? dayjs(r.occurredAt) : dayjs(),
+      description: r.description || undefined,
+      merchant: r.merchant || undefined,
+    })
+  }
+
   const onParse = async () => {
     const raw = text.trim()
     if (!raw) {
@@ -68,31 +99,30 @@ export default function LedgerQuickEntry() {
     setParsing(true)
     try {
       const r = await ledgerApi.quickParse(raw)
-      // 解析可能比类别/账户列表先返回，这里兜底再拉一次，保证预填的下拉值能显示成名称
-      let accs = accounts
-      let cats = categories
-      if (accs.length === 0 || cats.length === 0) {
-        const [a, c] = await Promise.all([ledgerApi.listAccounts(), ledgerApi.listCategories()])
-        accs = a
-        cats = c
-        setAccounts(a)
-        setCategories(c)
-      }
-      setResult(r)
-      form.resetFields()
-      form.setFieldsValue({
-        amount: r.amount != null ? Number(r.amount) : undefined,
-        categoryCode: cats.some((c) => c.code === r.categoryCode) ? r.categoryCode : undefined,
-        accountId: accs.some((a) => a.id === r.accountId) ? r.accountId : accs[0]?.id,
-        paymentMethod: (r.paymentMethod || undefined) as LedgerPaymentMethod | undefined,
-        occurredAt: r.occurredAt ? dayjs(r.occurredAt) : dayjs(),
-        description: r.description || undefined,
-        merchant: r.merchant || undefined,
-      })
+      setOcrText(null)
+      await applyParsed(r)
     } catch {
       /* 错误已统一处理 */
     } finally {
       setParsing(false)
+    }
+  }
+
+  // 选择支付截图 → 上传识别 → 回填草稿（失败时由拦截器 toast 后端 message，与文本解析一致）
+  const onPickImage = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    // 先清空 input 的值，保证同一张图再次选择也能触发 change
+    e.target.value = ''
+    if (!file) return
+    setImageParsing(true)
+    try {
+      const r = await ledgerApi.quickParseImage(file)
+      setOcrText(r.ocrText || '')
+      await applyParsed(r.parsed)
+    } catch {
+      /* 错误已统一处理 */
+    } finally {
+      setImageParsing(false)
     }
   }
 
@@ -126,6 +156,7 @@ export default function LedgerQuickEntry() {
 
   const onReset = () => {
     setText('')
+    setOcrText(null)
     setResult(null)
     form.resetFields()
   }
@@ -159,7 +190,7 @@ export default function LedgerQuickEntry() {
           onChange={(e) => setText(e.target.value)}
           placeholder="粘贴或输入一句话，如：昨天中午和同事吃饭花了 86.5 元，微信支付"
         />
-        <Space style={{ marginTop: 12 }}>
+        <Space style={{ marginTop: 12 }} wrap>
           <Button
             type="primary"
             icon={<ThunderboltOutlined />}
@@ -168,6 +199,20 @@ export default function LedgerQuickEntry() {
           >
             识别
           </Button>
+          <Button
+            icon={<FileImageOutlined />}
+            loading={imageParsing}
+            onClick={() => imageInputRef.current?.click()}
+          >
+            {imageParsing ? '正在识别图片…' : '识别支付截图'}
+          </Button>
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/*"
+            style={{ display: 'none' }}
+            onChange={onPickImage}
+          />
           <Button onClick={onReset}>清空</Button>
           <span style={{ fontSize: 12, color: 'rgba(0,0,0,0.45)' }}>
             识别只生成草稿，确认无误后点「保存」才会真正记账
@@ -183,15 +228,40 @@ export default function LedgerQuickEntry() {
           )
         }
       >
-        {parsing && !result ? (
+        {(parsing || imageParsing) && !result ? (
           <div style={{ textAlign: 'center', padding: '24px 0' }}>
             <Spin />
-            <div style={{ marginTop: 8, color: 'rgba(0,0,0,0.45)' }}>正在识别...</div>
+            <div style={{ marginTop: 8, color: 'rgba(0,0,0,0.45)' }}>
+              {imageParsing ? '正在识别图片…' : '正在识别...'}
+            </div>
           </div>
         ) : !result ? (
-          <Empty description="先在上方输入一句话并点击「识别」" />
+          <Empty description="先在上方输入一句话并点击「识别」，或直接选择支付截图" />
         ) : (
-          <Form form={form} layout="vertical" preserve={false} style={{ maxWidth: 720 }}>
+          <>
+            {ocrText !== null && (
+              <div style={{ marginBottom: 12, maxWidth: 720 }}>
+                <div style={{ fontSize: 12, color: 'rgba(0,0,0,0.45)', marginBottom: 4 }}>识别文字：</div>
+                <div
+                  style={{
+                    maxHeight: 120,
+                    overflow: 'auto',
+                    background: '#fafafa',
+                    border: '1px solid #f0f0f0',
+                    borderRadius: 6,
+                    padding: '8px 10px',
+                    fontSize: 12,
+                    lineHeight: 1.6,
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-all',
+                    color: 'rgba(0,0,0,0.65)',
+                  }}
+                >
+                  {ocrText || '（未识别到文字）'}
+                </div>
+              </div>
+            )}
+            <Form form={form} layout="vertical" preserve={false} style={{ maxWidth: 720 }}>
             <Row gutter={12}>
               <Col xs={24} sm={8}>
                 <Form.Item
@@ -277,6 +347,7 @@ export default function LedgerQuickEntry() {
               </Space>
             </Form.Item>
           </Form>
+          </>
         )}
       </Card>
     </Space>

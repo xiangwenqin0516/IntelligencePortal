@@ -20,6 +20,9 @@ import LedgerCategories from '@/pages/Ledger/Categories'
 import LedgerAccounts from '@/pages/Ledger/Accounts'
 import LedgerRecurringBills from '@/pages/Ledger/RecurringBills'
 import LedgerQuickEntry from '@/pages/Ledger/QuickEntry'
+import LedgerSubscriptions from '@/pages/Ledger/Subscriptions'
+import LedgerAi from '@/pages/Ledger/Ai'
+import DocCards from '@/pages/Docs/Index'
 import VehicleMaintenance from '@/pages/Vehicle/Maintenance'
 import TodoBoard from '@/pages/Todo/Board'
 import { useEffect, useState } from 'react'
@@ -123,6 +126,9 @@ export const router = createBrowserRouter([
       { path: 'ledger/accounts', element: <LedgerAccounts /> },
       { path: 'ledger/bills', element: <LedgerRecurringBills /> },
       { path: 'ledger/quick', element: <LedgerQuickEntry /> },
+      { path: 'ledger/subscriptions', element: <LedgerSubscriptions /> },
+      { path: 'ledger/ai', element: <LedgerAi /> },
+      { path: 'docs', element: <DocCards /> },
       { path: 'todo', element: <TodoBoard /> },
       { path: 'profile', element: <Profile /> },
       {
