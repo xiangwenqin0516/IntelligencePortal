@@ -435,7 +435,11 @@ export default function LedgerRecurringBills() {
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item label="下次到期日" name="nextDueDate" extra="不填则按频率自动推算">
+              <Form.Item
+                label="下次到期日"
+                name="nextDueDate"
+                extra="不填则按频率自动推算；开启到期自动入账时，首期落在今天会顺延到下一期"
+              >
                 <DatePicker style={{ width: '100%' }} />
               </Form.Item>
             </Col>

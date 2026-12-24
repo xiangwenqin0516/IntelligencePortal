@@ -31,6 +31,36 @@ import { useAuthStore } from '@/store/authStore'
 const { Header, Sider, Content } = Layout
 const { useBreakpoint } = Grid
 
+// 顶栏副标题：按当前路由取页面名（菜单项 + 不在菜单里的子页）
+const PAGE_TITLES: Record<string, string> = {
+  '/todo': '待办',
+  '/vault': '密码保管箱',
+  '/vault/apps': '应用管理',
+  '/vault/import': '粘贴导入',
+  '/vault/vehicle': '车辆列表',
+  '/vault/vehicle/categories': '费用类别管理',
+  '/vehicle/maintenance': '保养计划',
+  '/ledger': '账本总览',
+  '/ledger/stats': '统计',
+  '/ledger/budgets': '预算',
+  '/ledger/categories': '类别管理',
+  '/ledger/accounts': '账户管理',
+  '/ledger/bills': '周期账单',
+  '/ledger/quick': '粘贴记账',
+  '/admin/users': '用户管理',
+  '/admin/groups': '用户组',
+  '/profile': '个人中心',
+}
+
+function resolvePageTitle(pathname: string): string {
+  const exact = PAGE_TITLES[pathname]
+  if (exact) return exact
+  if (pathname === '/vault/items/new') return '新建条目'
+  if (/^\/vault\/items\/[^/]+$/.test(pathname)) return '条目详情'
+  if (/^\/vault\/vehicle\/[^/]+$/.test(pathname)) return '车辆详情'
+  return ''
+}
+
 export default function MainLayout() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -148,6 +178,8 @@ export default function MainLayout() {
   ]
 
   const selectedKey = location.pathname
+  const pageTitle = resolvePageTitle(location.pathname)
+  const headerTitle = pageTitle ? `${pageTitle} · 百宝箱` : '百宝箱'
   // 保养计划路由是 /vehicle/maintenance，但菜单挂在「用车管理」(/vault/vehicle) 下
   const rawOpenKey = '/' + (location.pathname.split('/')[1] || '')
   const selectedOpenKey = rawOpenKey === '/vehicle' ? '/vault/vehicle' : rawOpenKey
@@ -229,7 +261,7 @@ export default function MainLayout() {
                 textOverflow: 'ellipsis',
               }}
             >
-              密码保管箱 · 百宝箱
+              {headerTitle}
             </span>
           </Space>
           <Dropdown menu={{ items: userMenu }} placement="bottomRight">
