@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Card, Form, Input, Select, Button, Space, App, Alert, Skeleton, Result } from 'antd'
+import { ThunderboltOutlined } from '@ant-design/icons'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { vaultApi } from '@/api/vault'
 import type { VaultApp } from '@/api/types'
 import PasswordField from '@/components/PasswordField'
+import { generateStrongPassword } from '@/utils/password'
 
 export default function ItemForm() {
   const [searchParams] = useSearchParams()
@@ -84,16 +86,31 @@ export default function ItemForm() {
     )
   }
 
+  const onGeneratePassword = () => {
+    form.setFieldValue('password', generateStrongPassword(16))
+    message.success('已生成 16 位强密码')
+  }
+
   const onFinish = async (values: {
     appId: number
     username: string
     password: string
     url?: string
     notes?: string
+    totpSecret?: string
   }) => {
+    const totp = values.totpSecret?.trim()
     setLoading(true)
     try {
-      await vaultApi.createItem(values)
+      await vaultApi.createItem({
+        appId: values.appId,
+        username: values.username,
+        password: values.password,
+        url: values.url,
+        notes: values.notes,
+        // 留空不传，表示不启用两步验证
+        ...(totp ? { totpSecret: totp } : {}),
+      })
       message.success('已创建')
       navigate('/vault')
     } finally {
@@ -129,10 +146,32 @@ export default function ItemForm() {
           label="密码"
           rules={[{ required: true, max: 1024, message: '请输入密码' }]}
         >
-          <PasswordField placeholder="应用中的登录密码" />
+          <PasswordField
+            placeholder="应用中的登录密码"
+            addonAfter={
+              <Button icon={<ThunderboltOutlined />} onClick={onGeneratePassword}>
+                生成强密码
+              </Button>
+            }
+          />
         </Form.Item>
         <Form.Item name="url" label="网址">
           <Input placeholder="https://..." />
+        </Form.Item>
+        <Form.Item
+          name="totpSecret"
+          label="TOTP 密钥（可选）"
+          rules={[{ max: 512, message: '最多 512 字符' }]}
+          extra={
+            <span className="muted">
+              可粘贴 Base32 密钥，或整条 otpauth://totp/...?secret=XXX 链接；保存后可在详情页查看动态验证码
+            </span>
+          }
+        >
+          <Input
+            placeholder="Base32 密钥 或 otpauth://totp/...?secret=XXX"
+            autoComplete="off"
+          />
         </Form.Item>
         <Form.Item name="notes" label="备注">
           <Input.TextArea rows={3} placeholder="可选" />

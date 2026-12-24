@@ -302,6 +302,8 @@ export default function LedgerIndex() {
             <Button onClick={() => navigate('/ledger/budgets')}>预算</Button>
             <Button onClick={() => navigate('/ledger/accounts')}>账户</Button>
             <Button onClick={() => navigate('/ledger/categories')}>类别</Button>
+            <Button onClick={() => navigate('/ledger/bills')}>周期账单</Button>
+            <Button onClick={() => navigate('/ledger/quick')}>粘贴记账</Button>
             <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>记一笔</Button>
           </Space>
         }

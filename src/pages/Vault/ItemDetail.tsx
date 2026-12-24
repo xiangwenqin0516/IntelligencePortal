@@ -1,9 +1,122 @@
-import { useEffect, useState } from 'react'
-import { Card, Form, Select, Input, Button, Space, App, Skeleton, Tag, Result } from 'antd'
+import { useCallback, useEffect, useState } from 'react'
+import { Card, Form, Select, Input, Button, Space, App, Skeleton, Tag, Result, Progress } from 'antd'
+import { CopyOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
 import { vaultApi } from '@/api/vault'
 import type { VaultApp, VaultItem } from '@/api/types'
 import PasswordField from '@/components/PasswordField'
+import { generateStrongPassword } from '@/utils/password'
+import { copyWithAutoClear } from '@/utils/clipboard'
+
+/**
+ * TOTP 验证码区块：进入时拉取一次，之后本地每秒倒计时，
+ * 剩余秒数归零（验证码过期）时自动重新拉取。
+ */
+function TotpPanel({ itemId }: { itemId: number }) {
+  const { message } = App.useApp()
+  const [code, setCode] = useState('')
+  const [period, setPeriod] = useState(30)
+  const [remaining, setRemaining] = useState<number | null>(null)
+  const [fetching, setFetching] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  const fetchCode = useCallback(async () => {
+    setFetching(true)
+    try {
+      const r = await vaultApi.getTotp(itemId)
+      setCode(r.code || '')
+      setPeriod(r.period && r.period > 0 ? r.period : 30)
+      setRemaining(r.secondsRemaining != null ? Number(r.secondsRemaining) : null)
+      setFailed(false)
+    } catch {
+      // 错误已由拦截器 toast，这里标记失败并允许重试
+      setFailed(true)
+      setRemaining(null)
+    } finally {
+      setFetching(false)
+    }
+  }, [itemId])
+
+  useEffect(() => {
+    void fetchCode()
+  }, [fetchCode])
+
+  // 每秒倒计时
+  useEffect(() => {
+    if (remaining == null || remaining <= 0) return
+    const timer = setTimeout(() => {
+      setRemaining((s) => (s == null ? s : Math.max(0, s - 1)))
+    }, 1000)
+    return () => clearTimeout(timer)
+  }, [remaining])
+
+  // 倒计时归零 = 验证码过期，自动重新拉取
+  useEffect(() => {
+    if (remaining === 0) void fetchCode()
+  }, [remaining, fetchCode])
+
+  const formatted = code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code
+  const percent = remaining != null ? Math.max(0, Math.min(100, (remaining / period) * 100)) : 0
+
+  if (failed) {
+    return (
+      <Card size="small" title="两步验证（TOTP）" style={{ marginBottom: 24 }}>
+        <Space>
+          <span style={{ color: '#cf1322' }}>验证码获取失败</span>
+          <Button size="small" onClick={() => void fetchCode()} loading={fetching}>
+            重试
+          </Button>
+        </Space>
+      </Card>
+    )
+  }
+
+  return (
+    <Card size="small" title="两步验证（TOTP）" style={{ marginBottom: 24, maxWidth: 640 }}>
+      <Space direction="vertical" size={8} style={{ width: '100%' }}>
+        <Space align="center" size={12} wrap>
+          <span
+            style={{
+              fontSize: 30,
+              fontWeight: 700,
+              fontFamily: 'Menlo, Consolas, monospace',
+              letterSpacing: 2,
+            }}
+          >
+            {formatted || '------'}
+          </span>
+          <Button
+            icon={<CopyOutlined />}
+            disabled={!code}
+            onClick={async () => {
+              const ok = await copyWithAutoClear(code)
+              if (ok) message.success('已复制到剪贴板，30 秒后自动清空')
+              else message.error('复制失败')
+            }}
+          >
+            复制
+          </Button>
+          <Button
+            icon={<ReloadOutlined />}
+            loading={fetching}
+            onClick={() => void fetchCode()}
+          >
+            刷新
+          </Button>
+        </Space>
+        <Progress
+          percent={Math.round(percent)}
+          showInfo={false}
+          size="small"
+          strokeColor={remaining != null && remaining <= 5 ? '#fa8c16' : '#1677ff'}
+        />
+        <span style={{ fontSize: 12, color: 'rgba(0,0,0,0.45)' }}>
+          {remaining != null ? `剩余 ${remaining} 秒，过期后自动刷新` : '正在获取验证码...'}
+        </span>
+      </Space>
+    </Card>
+  )
+}
 
 export default function ItemDetail() {
   const { id } = useParams<{ id: string }>()
@@ -16,6 +129,8 @@ export default function ItemDetail() {
   const [fetching, setFetching] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
+  // 用户点了「清除 TOTP」：保存时传空字符串通知后端清除
+  const [clearTotp, setClearTotp] = useState(false)
   const [form] = Form.useForm()
 
   useEffect(() => {
@@ -27,6 +142,7 @@ export default function ItemDetail() {
     let cancelled = false
     setFetching(true)
     setLoadError(false)
+    setClearTotp(false)
     Promise.all([vaultApi.getItem(itemId), vaultApi.listApps()])
       .then(([it, list]) => {
         if (cancelled) return
@@ -38,6 +154,7 @@ export default function ItemDetail() {
           password: it.password === '******' ? '' : it.password,  // 留空让用户填新密码
           url: it.url,
           notes: it.notes,
+          totpSecret: '',
         })
       })
       .catch(() => {
@@ -51,12 +168,18 @@ export default function ItemDetail() {
     }
   }, [itemId, form, reloadKey])
 
+  const onGeneratePassword = () => {
+    form.setFieldValue('password', generateStrongPassword(16))
+    message.success('已生成 16 位强密码')
+  }
+
   const onFinish = async (values: {
     appId: number
     username: string
     password?: string
     url?: string
     notes?: string
+    totpSecret?: string
   }) => {
     setLoading(true)
     try {
@@ -68,6 +191,11 @@ export default function ItemDetail() {
       }
       // 只在用户填了新密码时才更新
       if (values.password) payload.password = values.password
+      // TOTP：点过「清除」→ 传空字符串清除；填了内容 → 覆盖/新增；否则不传（不改）
+      const rawTotp = (values.totpSecret || '').trim()
+      if (clearTotp) payload.totpSecret = ''
+      else if (rawTotp) payload.totpSecret = rawTotp
+
       await vaultApi.updateItem(itemId, payload)
       message.success('已保存')
       navigate('/vault')
@@ -126,6 +254,8 @@ export default function ItemDetail() {
         </Button>
       }
     >
+      {item.hasTotp && <TotpPanel itemId={item.id} />}
+
       <Form form={form} layout="vertical" onFinish={onFinish} style={{ maxWidth: 640 }}>
         <Form.Item name="appId" label="应用" rules={[{ required: true, message: '请选择应用' }]}>
           <Select
@@ -143,7 +273,14 @@ export default function ItemDetail() {
           label="新密码"
           extra={<span className="muted">留空表示不修改密码</span>}
         >
-          <PasswordField placeholder="不修改请留空" />
+          <PasswordField
+            placeholder="不修改请留空"
+            addonAfter={
+              <Button icon={<ThunderboltOutlined />} onClick={onGeneratePassword}>
+                生成强密码
+              </Button>
+            }
+          />
         </Form.Item>
         <Form.Item name="url" label="网址">
           <Input />
@@ -151,6 +288,47 @@ export default function ItemDetail() {
         <Form.Item name="notes" label="备注">
           <Input.TextArea rows={3} />
         </Form.Item>
+        <Form.Item
+          name="totpSecret"
+          label={item.hasTotp ? 'TOTP 密钥（已配置）' : 'TOTP 密钥（可选）'}
+          rules={[{ max: 512, message: '最多 512 字符' }]}
+          extra={
+            <span className="muted">
+              {item.hasTotp
+                ? '留空表示不修改两步验证；填写新密钥可覆盖'
+                : '可粘贴 Base32 密钥或整条 otpauth://totp/...?secret=XXX 链接，保存后开启两步验证'}
+            </span>
+          }
+        >
+          <Input
+            placeholder={item.hasTotp ? '留空表示不修改' : 'Base32 密钥 或 otpauth://totp/...?secret=XXX'}
+            autoComplete="off"
+            disabled={clearTotp}
+          />
+        </Form.Item>
+        {item.hasTotp && (
+          <div style={{ marginTop: -12, marginBottom: 16 }}>
+            {clearTotp ? (
+              <Space>
+                <Tag color="red">保存后将清除两步验证</Tag>
+                <Button size="small" onClick={() => setClearTotp(false)}>
+                  撤销清除
+                </Button>
+              </Space>
+            ) : (
+              <Button
+                size="small"
+                danger
+                onClick={() => {
+                  setClearTotp(true)
+                  form.setFieldValue('totpSecret', '')
+                }}
+              >
+                清除 TOTP
+              </Button>
+            )}
+          </div>
+        )}
         <Form.Item>
           <Space>
             <Button type="primary" htmlType="submit" loading={loading}>

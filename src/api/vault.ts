@@ -17,11 +17,31 @@ export const vaultApi = {
     http.get<ApiResponse<VaultItem>>(`/vault/items/${id}`, { params: { reveal } }).then((r) => r.data.data),
   revealItem: (id: number) =>
     http.get<ApiResponse<{ password: string }>>(`/vault/items/${id}/reveal`).then((r) => r.data.data),
-  createItem: (data: { appId: number; username: string; password: string; url?: string; notes?: string }) =>
-    http.post<ApiResponse<VaultItem>>('/vault/items', data).then((r) => r.data.data),
+  /** 当前 TOTP 验证码（仅配置了 TOTP 的条目可用） */
+  getTotp: (id: number) =>
+    http
+      .get<ApiResponse<import('./types').VaultTotp>>(`/vault/items/${id}/totp`)
+      .then((r) => r.data.data),
+  createItem: (data: {
+    appId: number
+    username: string
+    password: string
+    url?: string
+    notes?: string
+    /** TOTP 密钥：Base32 或整条 otpauth:// 链接 */
+    totpSecret?: string
+  }) => http.post<ApiResponse<VaultItem>>('/vault/items', data).then((r) => r.data.data),
   updateItem: (
     id: number,
-    data: Partial<{ appId: number; username: string; password: string; url: string; notes: string }>,
+    data: Partial<{
+      appId: number
+      username: string
+      password: string
+      url: string
+      notes: string
+      /** null = 不改；空字符串 = 清除两步验证；其余按 Base32 / otpauth 链接规范化 */
+      totpSecret: string
+    }>,
   ) => http.put<ApiResponse<VaultItem>>(`/vault/items/${id}`, data).then((r) => r.data.data),
   deleteItem: (id: number) => http.delete<ApiResponse<void>>(`/vault/items/${id}`).then((r) => r.data.data),
 

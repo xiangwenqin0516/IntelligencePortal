@@ -43,8 +43,17 @@ export interface VaultItem {
   password: string  // 可能是 "******" 或明文
   url?: string
   notes?: string
+  /** 是否配置了 TOTP 两步验证（密钥本身永不下发） */
+  hasTotp: boolean
   createdAt: string
   updatedAt: string
+}
+
+/** 保管箱条目当前的 TOTP 验证码 */
+export interface VaultTotp {
+  code: string
+  secondsRemaining: number
+  period: number
 }
 
 export interface LoginResult {
@@ -501,4 +510,175 @@ export interface ExpenseStats {
     totalSpent: number
     byCategory: Record<string, number>
   }>
+}
+
+// ============== 待办 / 周期账单 / 车辆保养计划（plan）==============
+
+/** 到期状态：OVERDUE 逾期 / SOON 即将到期 / OK 正常 */
+export type PlanStatus = 'OVERDUE' | 'SOON' | 'OK'
+
+export type TodoSource = 'TODO' | 'BILL' | 'INSURANCE' | 'MAINTENANCE'
+
+export type TodoCategory = 'DOC' | 'VEHICLE' | 'BILL' | 'SUBSCRIPTION' | 'OTHER'
+
+export type TodoRepeatType = 'NONE' | 'MONTHLY' | 'YEARLY'
+
+export const TODO_SOURCE_LABEL: Record<TodoSource, string> = {
+  TODO: '待办',
+  BILL: '周期账单',
+  INSURANCE: '车辆保险',
+  MAINTENANCE: '保养计划',
+}
+
+export const TODO_CATEGORY_LABEL: Record<TodoCategory, string> = {
+  DOC: '证件',
+  VEHICLE: '车辆',
+  BILL: '账单',
+  SUBSCRIPTION: '订阅',
+  OTHER: '其他',
+}
+
+export const TODO_REPEAT_LABEL: Record<TodoRepeatType, string> = {
+  NONE: '不重复',
+  MONTHLY: '每月',
+  YEARLY: '每年',
+}
+
+export const PLAN_STATUS_LABEL: Record<PlanStatus, string> = {
+  OVERDUE: '已逾期',
+  SOON: '即将到期',
+  OK: '正常',
+}
+
+/** 待办看板条目（把待办 / 周期账单 / 车辆保险 / 保养计划聚合在一起） */
+export interface TodoBoardItem {
+  source: TodoSource
+  refId: number
+  title: string
+  subtitle?: string | null
+  dueDate?: string | null
+  daysLeft?: number | null
+  status: PlanStatus
+  category: TodoCategory
+}
+
+export interface TodoBoard {
+  items: TodoBoardItem[]
+  summary: {
+    overdue: number
+    soon: number
+    total: number
+  }
+}
+
+export interface TodoItem {
+  id: number
+  title: string
+  note?: string | null
+  dueDate: string
+  category: TodoCategory
+  repeatType: TodoRepeatType
+  remindDays: number
+  done: boolean
+  doneAt?: string | null
+  daysLeft?: number | null
+  status: PlanStatus
+}
+
+export interface TodoItemRequest {
+  title: string
+  note?: string
+  dueDate: string
+  category?: TodoCategory
+  repeatType?: TodoRepeatType
+  remindDays?: number
+}
+
+export type RecurringBillFrequency = 'MONTHLY' | 'YEARLY'
+
+export const RECURRING_FREQUENCY_LABEL: Record<RecurringBillFrequency, string> = {
+  MONTHLY: '每月',
+  YEARLY: '每年',
+}
+
+export interface RecurringBill {
+  id: number
+  name: string
+  amount: number
+  categoryCode: string
+  categoryName?: string | null
+  categoryIcon?: string | null
+  accountId: number
+  accountName?: string | null
+  paymentMethod?: LedgerPaymentMethod | null
+  frequency: RecurringBillFrequency
+  dayOfMonth?: number | null
+  monthOfYear?: number | null
+  nextDueDate?: string | null
+  daysLeft?: number | null
+  status: PlanStatus
+  autoCreate: boolean
+  enabled: boolean
+  note?: string | null
+}
+
+export interface RecurringBillRequest {
+  name: string
+  amount: number
+  categoryCode: string
+  accountId: number
+  paymentMethod?: LedgerPaymentMethod
+  frequency?: RecurringBillFrequency
+  dayOfMonth?: number
+  monthOfYear?: number
+  nextDueDate?: string
+  autoCreate?: boolean
+  enabled?: boolean
+  note?: string
+}
+
+export interface MaintenancePlan {
+  id: number
+  vehicleId: number
+  vehicleName: string
+  name: string
+  intervalKm?: number | null
+  intervalMonths?: number | null
+  lastServiceDate?: string | null
+  lastServiceOdometer?: number | null
+  nextDueDate?: string | null
+  nextDueOdometer?: number | null
+  currentOdometer?: number | null
+  kmLeft?: number | null
+  daysLeft?: number | null
+  status: PlanStatus
+  enabled: boolean
+  note?: string | null
+}
+
+export interface MaintenancePlanRequest {
+  vehicleId: number
+  name: string
+  intervalKm?: number
+  intervalMonths?: number
+  lastServiceDate?: string
+  lastServiceOdometer?: number
+  enabled?: boolean
+  note?: string
+}
+
+/** 粘贴一句话记账的解析结果（后端已解析成用户自己的类别/账户） */
+export interface LedgerQuickParseResult {
+  /** true = LLM 解析；false = 本地关键词规则兜底 */
+  llm: boolean
+  amount: number
+  categoryCode: string
+  categoryName?: string | null
+  categoryIcon?: string | null
+  accountId: number
+  accountName?: string | null
+  paymentMethod?: LedgerPaymentMethod | null
+  occurredAt: string
+  description?: string | null
+  merchant?: string | null
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Input, Button, Space } from 'antd'
 // antd types 缺失，InputProps 用 any 兜底
 type InputProps = any
@@ -11,6 +11,8 @@ interface PasswordFieldProps extends Omit<InputProps, 'value' | 'onChange'> {
   onChange?: (value: string) => void
   /** 是否显示复制按钮 */
   copyable?: boolean
+  /** 输入框右侧附加的按钮/元素（如「生成强密码」），放在 Space.Compact 内与输入框并排 */
+  addonAfter?: ReactNode
 }
 
 /**
@@ -21,6 +23,7 @@ export default function PasswordField({
   value,
   onChange,
   copyable = true,
+  addonAfter,
   ...rest
 }: PasswordFieldProps) {
   const [visible, setVisible] = useState(false)
@@ -48,6 +51,7 @@ export default function PasswordField({
           }}
         />
       )}
+      {addonAfter}
     </Space.Compact>
   )
 }

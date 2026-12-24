@@ -4,7 +4,7 @@ import {
 } from 'antd'
 import {
   PlusOutlined, EditOutlined, DeleteOutlined, ThunderboltOutlined,
-  CarOutlined, RightOutlined, ArrowLeftOutlined, EyeOutlined,
+  CarOutlined, RightOutlined, ArrowLeftOutlined, EyeOutlined, ToolOutlined,
 } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import { fuelApi } from '@/api/fuel'
@@ -198,6 +198,9 @@ export default function VehicleList() {
       }
       extra={
         <Space>
+          <Button icon={<ToolOutlined />} onClick={() => navigate('/vehicle/maintenance')}>
+            保养计划
+          </Button>
           <Button type="primary" icon={<PlusOutlined />} onClick={onQuickRecord}>
             记一笔
           </Button>

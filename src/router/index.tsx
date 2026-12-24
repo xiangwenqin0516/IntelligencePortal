@@ -18,6 +18,10 @@ import LedgerStats from '@/pages/Ledger/Stats'
 import LedgerBudgets from '@/pages/Ledger/Budgets'
 import LedgerCategories from '@/pages/Ledger/Categories'
 import LedgerAccounts from '@/pages/Ledger/Accounts'
+import LedgerRecurringBills from '@/pages/Ledger/RecurringBills'
+import LedgerQuickEntry from '@/pages/Ledger/QuickEntry'
+import VehicleMaintenance from '@/pages/Vehicle/Maintenance'
+import TodoBoard from '@/pages/Todo/Board'
 import { useEffect, useState } from 'react'
 import { useAuthStore } from '@/store/authStore'
 import type { User } from '@/api/types'
@@ -111,11 +115,15 @@ export const router = createBrowserRouter([
       { path: 'vault/vehicle', element: <VehicleList /> },
       { path: 'vault/vehicle/:id', element: <VehicleDetail /> },
       { path: 'vault/vehicle/categories', element: <VehicleCategories /> },
+      { path: 'vehicle/maintenance', element: <VehicleMaintenance /> },
       { path: 'ledger', element: <LedgerIndex /> },
       { path: 'ledger/stats', element: <LedgerStats /> },
       { path: 'ledger/budgets', element: <LedgerBudgets /> },
       { path: 'ledger/categories', element: <LedgerCategories /> },
       { path: 'ledger/accounts', element: <LedgerAccounts /> },
+      { path: 'ledger/bills', element: <LedgerRecurringBills /> },
+      { path: 'ledger/quick', element: <LedgerQuickEntry /> },
+      { path: 'todo', element: <TodoBoard /> },
       { path: 'profile', element: <Profile /> },
       {
         path: 'admin/users',

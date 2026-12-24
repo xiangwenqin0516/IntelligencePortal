@@ -20,6 +20,10 @@ import {
   PieChartOutlined,
   AimOutlined,
   WalletOutlined,
+  CheckSquareOutlined,
+  ScheduleOutlined,
+  FormOutlined,
+  ToolOutlined,
 } from '@ant-design/icons'
 import { useState, useEffect } from 'react'
 import { useAuthStore } from '@/store/authStore'
@@ -44,6 +48,11 @@ export default function MainLayout() {
   }, [location.pathname])
 
   const menuItems: MenuProps['items'] = [
+    {
+      key: '/todo',
+      icon: <CheckSquareOutlined />,
+      label: '待办',
+    },
     {
       key: '/vault',
       icon: <KeyOutlined />,
@@ -73,6 +82,7 @@ export default function MainLayout() {
       children: [
         { key: '/vault/vehicle', icon: <UnorderedListOutlined />, label: '车辆列表' },
         { key: '/vault/vehicle/categories', icon: <TagsOutlined />, label: '费用类别管理' },
+        { key: '/vehicle/maintenance', icon: <ToolOutlined />, label: '保养计划' },
       ],
     },
     {
@@ -85,6 +95,8 @@ export default function MainLayout() {
         { key: '/ledger/budgets', icon: <AimOutlined />, label: '预算' },
         { key: '/ledger/categories', icon: <TagsOutlined />, label: '类别管理' },
         { key: '/ledger/accounts', icon: <WalletOutlined />, label: '账户管理' },
+        { key: '/ledger/bills', icon: <ScheduleOutlined />, label: '周期账单' },
+        { key: '/ledger/quick', icon: <FormOutlined />, label: '粘贴记账' },
       ],
     },
     ...(isAdmin
@@ -136,7 +148,9 @@ export default function MainLayout() {
   ]
 
   const selectedKey = location.pathname
-  const selectedOpenKey = '/' + (location.pathname.split('/')[1] || '')
+  // 保养计划路由是 /vehicle/maintenance，但菜单挂在「用车管理」(/vault/vehicle) 下
+  const rawOpenKey = '/' + (location.pathname.split('/')[1] || '')
+  const selectedOpenKey = rawOpenKey === '/vehicle' ? '/vault/vehicle' : rawOpenKey
   // 子页面（如 /ledger/stats）时把父级菜单项也标成选中
   const selectedKeys = location.pathname === selectedOpenKey
     ? [selectedKey]

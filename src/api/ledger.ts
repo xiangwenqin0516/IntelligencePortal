@@ -71,6 +71,12 @@ export const ledgerApi = {
   deleteEntry: (id: number) =>
     http.delete<ApiResponse<void>>(`/ledger/entries/${id}`).then((r) => r.data.data),
 
+  // ---------- 粘贴一句话记账（仅解析，保存仍走 createEntry） ----------
+  quickParse: (text: string) =>
+    http
+      .post<ApiResponse<import('./types').LedgerQuickParseResult>>('/ledger/quick-parse', { text })
+      .then((r) => r.data.data),
+
   // ---------- 统计 ----------
   stats: (params?: { from?: string; to?: string; accountId?: number }) =>
     http.get<ApiResponse<LedgerStats>>('/ledger/stats', { params }).then((r) => r.data.data),
