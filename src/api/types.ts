@@ -158,6 +158,8 @@ export interface ImportFuelCsvResponse {
   skipped: number
   /** 因重复（同日期 + 同里程）被跳过的条数 */
   duplicates: number
+  /** 同步写进 expenses 的「加油」费用记录条数（旧后端没有该字段） */
+  expenseSynced?: number
   skippedReasons: string[]
   importedRows: Array<{ id: number; recordDate: string; odometerKm: string }>
 }

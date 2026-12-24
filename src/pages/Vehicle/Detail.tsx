@@ -508,10 +508,12 @@ export default function VehicleDetail() {
     setImporting(true)
     try {
       const res = await fuelApi.importCsv(vehicleId, file)
-      // 后端旧版本可能还没有 duplicates 字段，缺省按 0 处理
+      // 后端旧版本可能还没有 duplicates / expenseSynced 字段，缺省按 0 处理
       const duplicates = Number(res.duplicates ?? 0)
+      const synced = Number(res.expenseSynced ?? 0)
       message.success(
-        `导入 ${res.imported} 条，跳过重复 ${duplicates} 条，失败 ${res.skipped} 条`,
+        `导入 ${res.imported} 条，跳过重复 ${duplicates} 条，失败 ${res.skipped} 条` +
+          (synced > 0 ? `，同步费用记录 ${synced} 条` : ''),
       )
       const reasons = res.skippedReasons || []
       if (reasons.length > 0) {
