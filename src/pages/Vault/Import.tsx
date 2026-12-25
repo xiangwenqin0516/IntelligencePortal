@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import {
   Card, Steps, Button, Table, Space, Tag, App, Tooltip, AutoComplete, Input, Alert, Result,
-  Statistic,
+  Statistic, Checkbox,
 } from 'antd'
 import {
   ArrowLeftOutlined, ReloadOutlined,
@@ -29,11 +29,15 @@ function PasteStep(props: {
   setText: (t: string) => void
   source: string
   setSource: (s: string) => void
+  useLlm: boolean
+  setUseLlm: (v: boolean) => void
   onParse: () => void
   parsing: boolean
   errorMsg: string
 }) {
-  const { text, setText, source, setSource, onParse, parsing, errorMsg } = props
+  const {
+    text, setText, source, setSource, useLlm, setUseLlm, onParse, parsing, errorMsg,
+  } = props
   const tooLong = text.length > MAX_TEXT_LENGTH
   const empty = text.trim().length === 0
 
@@ -42,7 +46,7 @@ function PasteStep(props: {
       <Alert
         type="info"
         showIcon
-        message="把手机备忘录、应用设置邮件等内容一次性粘贴进来，系统会用 LLM 智能识别账号密码"
+        message="把手机备忘录、应用设置邮件等内容一次性粘贴进来，默认使用本地正则解析，完全离线；勾选 AI 解析后会把文本发送给 MiniMax 由模型识别账号密码"
         style={{ marginBottom: 16 }}
       />
 
@@ -72,9 +76,17 @@ function PasteStep(props: {
         marginTop: 4, display: 'flex', justifyContent: 'space-between',
         color: tooLong ? '#ff4d4f' : 'rgba(0,0,0,0.45)', fontSize: 12,
       }}>
-        <span>每组用空行分隔效果最佳，LLM 会自动识别</span>
+        <span>每组用空行分隔效果最佳，默认本地正则解析，勾选 AI 解析可提高识别率</span>
         <span>{text.length} / {MAX_TEXT_LENGTH} 字符</span>
       </div>
+
+      <Checkbox
+        checked={useLlm}
+        onChange={(e) => setUseLlm(e.target.checked)}
+        style={{ marginTop: 16 }}
+      >
+        启用 AI 解析（会把粘贴文本发送到 MiniMax 服务器；不勾选则使用本地正则，完全离线）
+      </Checkbox>
 
       <div style={{ marginTop: 24, textAlign: 'center' }}>
         <Button
@@ -301,7 +313,7 @@ function ReviewStep(props: {
               valueStyle={{ fontSize: 16, color: '#faad14' }} style={{ marginRight: 16 }}
             />
           )}
-          <Tag>解析方式: {parseMethod === 'llm-or-regex' ? 'LLM + 正则兜底' : '正则'}</Tag>
+          <Tag>解析方式: {parseMethod === 'llm' ? 'AI 解析（LLM）' : '本地正则'}</Tag>
         </Space>
       )}
 
@@ -388,6 +400,8 @@ export default function Import() {
   // 文本输入
   const [pasteText, setPasteText] = useState('')
   const [pasteSource, setPasteSource] = useState('')
+  // 是否启用 AI（LLM）解析：默认 false = 本地正则，完全离线
+  const [useLlm, setUseLlm] = useState(false)
   const [parsing, setParsing] = useState(false)
   const [parseError, setParseError] = useState('')
 
@@ -416,7 +430,11 @@ export default function Import() {
     setParsing(true)
     setParseError('')
     try {
-      const res = await vaultApi.parseTextImport(pasteText, pasteSource.trim() || undefined)
+      const res = await vaultApi.parseTextImport(
+        pasteText,
+        pasteSource.trim() || undefined,
+        useLlm,
+      )
       if (res.candidates.length === 0) {
         message.warning('未识别到任何账号密码，请检查内容格式后重试')
         return
@@ -452,8 +470,8 @@ export default function Import() {
     }
     setCommitting(true)
     try {
-      const items = picked.map((c, i) => ({
-        tempId: i,
+      const items = picked.map((c) => ({
+        tempId: c.tempId,
         appName: c.appName.trim(),
         username: c.username.trim(),
         password: c.password,
@@ -502,6 +520,8 @@ export default function Import() {
           setText={setPasteText}
           source={pasteSource}
           setSource={setPasteSource}
+          useLlm={useLlm}
+          setUseLlm={setUseLlm}
           onParse={onParseText}
           parsing={parsing}
           errorMsg={parseError}

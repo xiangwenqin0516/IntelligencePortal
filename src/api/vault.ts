@@ -47,13 +47,15 @@ export const vaultApi = {
 
   // P8: 粘贴导入（用户从手机备忘录、邮件等复制内容后粘贴到文本框）
   // skipErrorToast：失败原因（尤其是模型报错原文）由页面用 Alert 完整展示
-  parseTextImport: (text: string, source?: string) =>
+  // useLlm：显式开关，默认 false 走本地正则；只有 true 且服务端启用 LLM 才调用模型
+  parseTextImport: (text: string, source: string | undefined, useLlm: boolean) =>
     http
       .post<ApiResponse<import('./types').ImportUploadResponse>>(
         '/vault/import/text',
         {
           text,
           source,
+          useLlm,
         },
         { skipErrorToast: true }
       )

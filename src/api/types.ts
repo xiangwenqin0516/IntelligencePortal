@@ -179,6 +179,8 @@ export interface ImportCandidate {
 export interface ImportTextRequest {
   text: string
   source?: string  // 可选来源标识，例 "小米备忘录 2024-01-15"
+  /** 是否启用 LLM 解析：默认 false 走本地正则；true 且服务端启用 LLM 才会调用模型 */
+  useLlm?: boolean
 }
 
 export interface ImportUploadResponse {
@@ -188,12 +190,13 @@ export interface ImportUploadResponse {
     highConfidence: number
     lowConfidence: number
   }
-  parseMethod: string
+  parseMethod: 'llm' | 'regex' | string
 }
 
 export interface ImportCommitRequest {
   items: Array<{
-    tempId: number
+    /** 回传候选项自己的 tempId 字符串（例如服务端返回的 "tmp-0"） */
+    tempId: string
     appName: string
     username: string
     password: string
