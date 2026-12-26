@@ -8,6 +8,7 @@ import VaultApps from '@/pages/Vault/Apps'
 import ItemForm from '@/pages/Vault/ItemForm'
 import ItemDetail from '@/pages/Vault/ItemDetail'
 import Import from '@/pages/Vault/Import'
+import VaultKeySettings from '@/pages/Vault/KeySettings'
 import VehicleList from '@/pages/Vehicle/Vehicles'
 import VehicleDetail from '@/pages/Vehicle/Detail'
 import VehicleCategories from '@/pages/Vehicle/Categories'
@@ -113,6 +114,7 @@ export const router = createBrowserRouter([
       { path: 'vault', element: <VaultList /> },
       { path: 'vault/apps', element: <VaultApps /> },
       { path: 'vault/import', element: <Import /> },
+      { path: 'vault/key', element: <VaultKeySettings /> },
       { path: 'vault/items/new', element: <ItemForm /> },
       { path: 'vault/items/:id', element: <ItemDetail /> },
       { path: 'vault/vehicle', element: <VehicleList /> },

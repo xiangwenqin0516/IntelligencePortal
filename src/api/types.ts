@@ -40,6 +40,10 @@ export interface VaultItem {
   appId: number
   appName: string
   username: string
+  /** 该条目是否加密存储了用户名（条目级开关） */
+  usernameEncrypted: boolean
+  /** 本次请求缺少（或带错）保管箱密钥，敏感字段解不出来 */
+  locked: boolean
   password: string  // 可能是 "******" 或明文
   url?: string
   notes?: string
@@ -47,6 +51,18 @@ export interface VaultItem {
   hasTotp: boolean
   createdAt: string
   updatedAt: string
+}
+
+/**
+ * 保管箱自定义密钥状态。
+ * 只暴露「有没有启用」和时间戳，绝不回显密钥/盐/校验值。
+ */
+export interface VaultKeyStatus {
+  enabled: boolean
+  /** 本次请求带来的密钥是否正确；未带密钥时为 undefined */
+  keyValid?: boolean
+  createdAt?: string
+  updatedAt?: string
 }
 
 /** 保管箱条目当前的 TOTP 验证码 */

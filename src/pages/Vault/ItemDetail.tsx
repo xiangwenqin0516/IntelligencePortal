@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Card, Form, Select, Input, Button, Space, App, Skeleton, Tag, Result, Progress } from 'antd'
+import { Card, Form, Select, Input, Button, Space, App, Skeleton, Tag, Result, Progress, Switch, Alert } from 'antd'
 import { CopyOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
 import { vaultApi } from '@/api/vault'
@@ -134,6 +134,8 @@ export default function ItemDetail() {
   const [reloadKey, setReloadKey] = useState(0)
   // 用户点了「清除 TOTP」：保存时传空字符串通知后端清除
   const [clearTotp, setClearTotp] = useState(false)
+  // 是否把用户名也加密入库（条目级开关）
+  const [encryptUsername, setEncryptUsername] = useState(false)
   const [form] = Form.useForm()
 
   useEffect(() => {
@@ -151,6 +153,8 @@ export default function ItemDetail() {
         if (cancelled) return
         setItem(it)
         setApps(list)
+        // 编辑时回显条目自身的开关
+        setEncryptUsername(!!it.usernameEncrypted)
         form.setFieldsValue({
           appId: it.appId,
           username: it.username,
@@ -184,6 +188,11 @@ export default function ItemDetail() {
     notes?: string
     totpSecret?: string
   }) => {
+    // 条目是加密存储的、但当前没有可用密钥 → 读不到原用户名，保存会覆盖掉原数据
+    if (item?.locked) {
+      message.warning('缺少保管箱密钥，无法安全地保存这条条目，请先在「保管箱密钥」中解锁')
+      return
+    }
     setLoading(true)
     try {
       const payload: Record<string, unknown> = {
@@ -191,6 +200,8 @@ export default function ItemDetail() {
         username: values.username,
         url: values.url,
         notes: values.notes,
+        // 是否把用户名也加密入库（条目级开关）
+        encryptUsername,
       }
       // 只在用户填了新密码时才更新
       if (values.password) payload.password = values.password
@@ -259,6 +270,21 @@ export default function ItemDetail() {
     >
       {item.hasTotp && <TotpPanel itemId={item.id} />}
 
+      {item.locked && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 24, maxWidth: 640 }}
+          message="该条目用自定义密钥加密，当前浏览器没有可用密钥"
+          description="读不到明文用户名，保存会覆盖掉原数据。请先到「保管箱密钥」输入密钥后重试。"
+          action={
+            <Button size="small" onClick={() => navigate('/vault/key')}>
+              去输入密钥
+            </Button>
+          }
+        />
+      )}
+
       <Form form={form} layout="vertical" onFinish={onFinish} style={{ maxWidth: 640 }}>
         <Form.Item name="appId" label="应用" rules={[{ required: true, message: '请选择应用' }]}>
           <Select
@@ -270,6 +296,19 @@ export default function ItemDetail() {
         </Form.Item>
         <Form.Item name="username" label="用户名 / 账号" rules={[{ required: true, message: '请输入用户名' }]}>
           <Input />
+        </Form.Item>
+        <Form.Item
+          label="加密用户名"
+          extra={
+            item?.usernameEncrypted
+              ? '用户名已加密入库，数据库里看不到明文'
+              : '开启后用户名也用加密方式存进数据库，数据库里看不到明文'
+          }
+        >
+          <Space>
+            <Switch checked={encryptUsername} onChange={setEncryptUsername} />
+            <span className="muted">加密用户名</span>
+          </Space>
         </Form.Item>
         <Form.Item
           name="password"

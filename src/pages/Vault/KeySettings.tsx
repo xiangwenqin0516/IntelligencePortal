@@ -1,0 +1,325 @@
+import { useCallback, useEffect, useState } from 'react'
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Form,
+  Input,
+  Result,
+  Skeleton,
+  Space,
+  Switch,
+  Tag,
+} from 'antd'
+import { KeyOutlined, SafetyCertificateOutlined } from '@ant-design/icons'
+import { vaultApi } from '@/api/vault'
+import type { VaultKeyStatus } from '@/api/types'
+import { clearVaultKey, getVaultKey, setVaultKey } from '@/utils/vaultKey'
+
+/**
+ * 保管箱自定义密钥设置。
+ *
+ * 密钥只存在用户自己的浏览器里（服务端只保存盐 + 校验密文），
+ * 所以这里同时管两件事：
+ *   1. 服务端是否启用了自定义密钥（启用 / 更换 / 停用）；
+ *   2. 本机是否保存了密钥（换设备、清缓存后要重新输入）。
+ */
+export default function VaultKeySettings() {
+  const { message } = App.useApp()
+  const [status, setStatus] = useState<VaultKeyStatus | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [encryptUsernames, setEncryptUsernames] = useState(true)
+  const [localKey, setLocalKey] = useState('')
+  const [form] = Form.useForm()
+  // 停用表单用独立的 form 实例：两个 Form 共用一个实例会互相覆盖字段
+  const [disableForm] = Form.useForm()
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setLoadError(false)
+    try {
+      const s = await vaultApi.keyStatus()
+      setStatus(s)
+    } catch {
+      setLoadError(true)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const enabled = !!status?.enabled
+  const keyValid = status?.keyValid
+
+  /** 启用：只需新密钥 */
+  const onEnable = async (values: { key: string; confirm: string }) => {
+    setSubmitting(true)
+    try {
+      const s = await vaultApi.enableKey(values.key, undefined, encryptUsernames)
+      // 密钥只保存在本机，服务端不存
+      setVaultKey(values.key)
+      setStatus(s)
+      form.resetFields()
+      message.success('已启用自定义密钥')
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : '启用失败')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  /** 更换：必须提供当前密钥 */
+  const onChange = async (values: { currentKey: string; key: string; confirm: string }) => {
+    setSubmitting(true)
+    try {
+      const s = await vaultApi.enableKey(values.key, values.currentKey, encryptUsernames)
+      setVaultKey(values.key)
+      setStatus(s)
+      form.resetFields()
+      message.success('已更换密钥')
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : '更换失败')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  /** 停用：必须提供当前密钥 */
+  const onDisable = async (values: { currentKey: string }) => {
+    setSubmitting(true)
+    try {
+      const s = await vaultApi.disableKey(values.currentKey)
+      clearVaultKey()
+      setStatus(s)
+      disableForm.resetFields()
+      message.success('已停用自定义密钥')
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : '停用失败')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  /** 在本机输入并验证密钥（换设备 / 清缓存后用） */
+  const onSaveLocal = async () => {
+    const key = localKey.trim()
+    if (!key) {
+      message.warning('请输入保管箱密钥')
+      return
+    }
+    setSubmitting(true)
+    try {
+      // 先保存再校验：校验用的就是刚保存的这份密钥
+      setVaultKey(key)
+      const s = await vaultApi.keyStatus()
+      if (s?.keyValid === true) {
+        setStatus(s)
+        setLocalKey('')
+        message.success('密钥正确，已解锁')
+      } else {
+        clearVaultKey()
+        message.error('密钥不正确')
+      }
+    } catch {
+      clearVaultKey()
+      message.error('校验失败')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const onForgetLocal = () => {
+    clearVaultKey()
+    setLocalKey('')
+    message.success('已清除本机密钥')
+    void load()
+  }
+
+  if (loading) return <Card><Skeleton active /></Card>
+
+  if (loadError || !status) {
+    return (
+      <Card>
+        <Result
+          status="error"
+          title="加载失败"
+          subTitle="无法获取密钥状态，请重试。"
+          extra={<Button type="primary" onClick={() => void load()}>重试</Button>}
+        />
+      </Card>
+    )
+  }
+
+  return (
+    <Space direction="vertical" size={16} style={{ width: '100%', maxWidth: 720 }}>
+      <Card
+        title={
+          <Space>
+            <SafetyCertificateOutlined />
+            <span>自定义密钥</span>
+            <Tag color={enabled ? 'blue' : 'default'}>{enabled ? '已启用' : '未启用'}</Tag>
+          </Space>
+        }
+      >
+        {!enabled ? (
+          <Alert
+            type="info"
+            showIcon
+            message="启用后，条目用你自己设定的密钥加密"
+            description="密钥只保存在这台设备上，服务端只留盐和校验值——就算整个数据库被拖走，没有你的密钥也解不开任何条目。"
+          />
+        ) : (
+          <Space direction="vertical" size={8}>
+            <Space size={8} wrap>
+              <Tag color="blue">启用于 {status.createdAt?.replace('T', ' ').slice(0, 16)}</Tag>
+              {status.updatedAt && status.updatedAt !== status.createdAt && (
+                <Tag>更新于 {status.updatedAt.replace('T', ' ').slice(0, 16)}</Tag>
+              )}
+            </Space>
+            {keyValid === true && <Alert type="success" showIcon message="本机已保存密钥，保管箱可以正常解密。" />}
+            {keyValid === false && (
+              <Alert
+                type="warning"
+                showIcon
+                message="本机保存的密钥已失效（可能换过密钥），请重新输入。"
+              />
+            )}
+            {keyValid === undefined && (
+              <Alert
+                type="warning"
+                showIcon
+                message="本机还没保存密钥，换设备或清缓存后需要重新输入才能解密。"
+              />
+            )}
+          </Space>
+        )}
+
+        <div style={{ marginTop: 16 }}>
+          <Space direction="vertical" size={8} style={{ width: '100%' }}>
+            <Space>
+              <Input.Password
+                placeholder="输入你的保管箱密钥"
+                value={localKey}
+                onChange={(e) => setLocalKey(e.target.value)}
+                style={{ width: 320 }}
+              />
+              <Button onClick={onSaveLocal} loading={submitting}>
+                保存并验证
+              </Button>
+              {getVaultKey() && (
+                <Button onClick={onForgetLocal} danger>
+                  清除本机密钥
+                </Button>
+              )}
+            </Space>
+            <span className="muted">
+              密钥只保存在这台设备（浏览器 localStorage），不会上传到服务器存储。
+            </span>
+          </Space>
+        </div>
+      </Card>
+
+      <Card title={enabled ? '更换密钥' : '启用自定义密钥'}>
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={enabled ? onChange : onEnable}
+          style={{ maxWidth: 480 }}
+        >
+          {enabled && (
+            <Form.Item
+              name="currentKey"
+              label="当前密钥"
+              rules={[{ required: true, message: '请输入当前密钥' }]}
+              extra="没有当前密钥就无法解开存量条目，服务端会拒绝更换。"
+            >
+              <Input.Password autoComplete="off" />
+            </Form.Item>
+          )}
+          <Form.Item
+            name="key"
+            label={enabled ? '新密钥' : '保管箱密钥'}
+            rules={[
+              { required: true, message: '请输入密钥' },
+              { min: 8, message: '密钥至少 8 个字符' },
+            ]}
+          >
+            <Input.Password autoComplete="off" />
+          </Form.Item>
+          <Form.Item
+            name="confirm"
+            label="确认密钥"
+            dependencies={['key']}
+            rules={[
+              { required: true, message: '请再输入一次' },
+              ({ getFieldValue }) => ({
+                validator(_, value) {
+                  if (!value || getFieldValue('key') === value) return Promise.resolve()
+                  return Promise.reject(new Error('两次输入不一致'))
+                },
+              }),
+            ]}
+          >
+            <Input.Password autoComplete="off" />
+          </Form.Item>
+
+          <Form.Item>
+            <Space>
+              <Switch checked={encryptUsernames} onChange={setEncryptUsernames} />
+              <span>同时加密已有条目的用户名</span>
+            </Space>
+            <div className="muted" style={{ marginTop: 4 }}>
+              关掉后，已有条目的用户名仍以明文保存；密码始终是加密的。
+            </div>
+          </Form.Item>
+
+          <Button type="primary" htmlType="submit" loading={submitting}>
+            {enabled ? '更换密钥' : '启用密钥'}
+          </Button>
+        </Form>
+      </Card>
+
+      {enabled && (
+        <Card title="停用自定义密钥">
+          <Alert
+            type="warning"
+            showIcon
+            message="停用后所有条目改回由服务器主密钥加密，服务器可以解开它们。"
+          />
+          <Form form={disableForm} layout="vertical" onFinish={onDisable} style={{ maxWidth: 480, marginTop: 16 }}>
+            <Form.Item
+              name="currentKey"
+              label="当前密钥"
+              rules={[{ required: true, message: '请输入当前密钥' }]}
+            >
+              <Input.Password autoComplete="off" />
+            </Form.Item>
+            <Button danger htmlType="submit" loading={submitting}>
+              停用密钥
+            </Button>
+          </Form>
+        </Card>
+      )}
+
+      <Card>
+        <Space direction="vertical" size={8}>
+          <Space>
+            <KeyOutlined />
+            <span className="strong">它是怎么工作的</span>
+          </Space>
+          <span className="muted">
+            客户端用你输入的密钥派生出加密密钥（PBKDF2），请求时把它放在 X-Vault-Key
+            请求头里；服务端用同样的盐派生后校验，正确才返回明文。
+            服务端数据库里只有盐、迭代次数和一个校验密文，没有你的密钥。
+          </span>
+        </Space>
+      </Card>
+    </Space>
+  )
+}

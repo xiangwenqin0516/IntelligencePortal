@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Card, Form, Input, Select, Button, Space, App, Alert, Skeleton, Result } from 'antd'
+import { Card, Form, Input, Select, Button, Space, App, Alert, Skeleton, Result, Switch } from 'antd'
 import { ThunderboltOutlined } from '@ant-design/icons'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { vaultApi } from '@/api/vault'
@@ -18,6 +18,10 @@ export default function ItemForm() {
   const navigate = useNavigate()
   const { message } = App.useApp()
   const [form] = Form.useForm()
+  // 是否把用户名也加密入库（条目级开关）
+  const [encryptUsername, setEncryptUsername] = useState(false)
+  // 服务端是否启用了自定义密钥（决定新建时的默认值）
+  const [customKeyEnabled, setCustomKeyEnabled] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -43,6 +47,29 @@ export default function ItemForm() {
       form.setFieldValue('appId', initialAppId)
     }
   }, [initialAppId, form])
+
+  /**
+   * 查询服务端是否启用了自定义密钥。
+   * 启用了 → 新建条目默认把用户名也加密（否则用户名会以明文躺在库里，
+   * 自定义密钥的意义就打了折扣）；用户仍可手动关掉。
+   */
+  useEffect(() => {
+    let cancelled = false
+    vaultApi
+      .keyStatus()
+      .then((s) => {
+        if (cancelled) return
+        const enabled = !!s?.enabled
+        setCustomKeyEnabled(enabled)
+        setEncryptUsername(enabled)
+      })
+      .catch(() => {
+        // 查不到就保持默认（不加密用户名），不影响创建
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   if (appsLoading) {
     return <Card><Skeleton active /></Card>
@@ -110,6 +137,8 @@ export default function ItemForm() {
         notes: values.notes,
         // 留空不传，表示不启用两步验证
         ...(totp ? { totpSecret: totp } : {}),
+        // 是否把用户名也加密入库
+        encryptUsername,
       })
       message.success('已创建')
       navigate('/vault')
@@ -140,6 +169,16 @@ export default function ItemForm() {
           rules={[{ required: true, max: 255, message: '请输入用户名' }]}
         >
           <Input placeholder="应用中的登录账号" autoComplete="off" />
+        </Form.Item>
+        <Form.Item label="加密用户名" extra={
+          customKeyEnabled
+            ? '已启用自定义密钥，建议保持开启：数据库里看不到明文用户名'
+            : '开启后用户名也用加密方式存进数据库，数据库里看不到明文'
+        }>
+          <Space>
+            <Switch checked={encryptUsername} onChange={setEncryptUsername} />
+            <span className="muted">加密用户名</span>
+          </Space>
         </Form.Item>
         <Form.Item
           name="password"

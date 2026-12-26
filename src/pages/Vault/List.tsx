@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Card, Table, Input, Switch, Space, Button, App, Tooltip, Segmented, Grid } from 'antd'
-import { SearchOutlined, EyeOutlined, CopyOutlined, EditOutlined, DeleteOutlined, PlusOutlined, ImportOutlined } from '@ant-design/icons'
+import { Card, Table, Input, Switch, Space, Button, App, Tooltip, Segmented, Grid, Alert } from 'antd'
+import { SearchOutlined, EyeOutlined, CopyOutlined, EditOutlined, DeleteOutlined, PlusOutlined, ImportOutlined, KeyOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import { vaultApi } from '@/api/vault'
 import type { VaultItem, VaultApp } from '@/api/types'
@@ -47,6 +47,7 @@ export default function VaultList() {
   const [showAll, setShowAll] = useState(false)  // 批量显示所有密码
   const [revealed, setRevealed] = useState<Set<number>>(new Set())  // 单条已显示的
   const [colWidths, setColWidths] = useState<Record<string, number>>(loadColWidths)
+  const [lockedCount, setLockedCount] = useState(0)
   const navigate = useNavigate()
   const { message, modal } = App.useApp()
 
@@ -84,6 +85,8 @@ export default function VaultList() {
       if (seq !== loadSeqRef.current) return
       setItems(list)
       setApps(appList)
+      // 有多少条因缺少保管箱密钥而解不出来（前端提示用）
+      setLockedCount(list.filter((it) => it.locked).length)
       // 列表已重新拉取（未勾选“显示所有”时密码重新打码），清空单条揭示状态，
       // 避免眼睛图标显示为“已揭示”而密码实际是掩码
       setRevealed(new Set())
@@ -207,19 +210,24 @@ export default function VaultList() {
       dataIndex: 'username',
       key: 'username',
       width: colWidths.username,
-      render: (v: string, r: VaultItem) => (
-        <Space size={4}>
-          <span style={{ fontFamily: 'monospace' }}>{v}</span>
-          <Tooltip title="复制用户名">
-            <Button
-              type="text"
-              size="small"
-              icon={<CopyOutlined />}
-              onClick={() => copyText(r.username, '用户名')}
-            />
+      render: (v: string, r: VaultItem) =>
+        r.locked ? (
+          <Tooltip title="该条目用你的保管箱密钥加密，当前浏览器没有可用密钥">
+            <span style={{ color: 'rgba(0,0,0,0.45)' }}>🔒 已加密</span>
           </Tooltip>
-        </Space>
-      ),
+        ) : (
+          <Space size={4}>
+            <span style={{ fontFamily: 'monospace' }}>{v}</span>
+            <Tooltip title="复制用户名">
+              <Button
+                type="text"
+                size="small"
+                icon={<CopyOutlined />}
+                onClick={() => copyText(r.username, '用户名')}
+              />
+            </Tooltip>
+          </Space>
+        ),
     },
     {
       title: (
@@ -350,6 +358,9 @@ export default function VaultList() {
         title="我的保管箱"
         extra={
           <Space>
+            <Button icon={<KeyOutlined />} onClick={() => navigate('/vault/key')}>
+              保管箱密钥
+            </Button>
             <Button icon={<ImportOutlined />} onClick={() => navigate('/vault/import')}>
               粘贴导入
             </Button>
@@ -359,6 +370,19 @@ export default function VaultList() {
           </Space>
         }
       >
+        {lockedCount > 0 && (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message={`有 ${lockedCount} 条条目用了自定义密钥加密，当前浏览器没有可用密钥，显示为「已加密」`}
+            action={
+              <Button size="small" onClick={() => navigate('/vault/key')}>
+                去输入密钥
+              </Button>
+            }
+          />
+        )}
         <div className="page-filters">
           {/* Segmented 多 app 时在窄屏横向滚动 */}
           <div className="segmented-scroll" style={{ flex: '1 1 100%' }}>

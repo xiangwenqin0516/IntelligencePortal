@@ -1,6 +1,7 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { message } from 'antd'
 import type { ApiResponse } from './types'
+import { encodeVaultKey, getVaultKey } from '@/utils/vaultKey'
 
 // 允许单个请求跳过全局错误 toast —— 页面想自己展示更完整的错误信息时用
 declare module 'axios' {
@@ -23,8 +24,19 @@ http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`
   }
+  // 保管箱自定义密钥：只在保管箱接口上带，且用户已在本机保存密钥时才带。
+  // 显式设置的同名 header 优先（用于「停用密钥」这类需要指定旧密钥的请求）。
+  if (config.headers && !config.headers['X-Vault-Key'] && isVaultPath(config.url)) {
+    const vaultKey = getVaultKey()
+    if (vaultKey) config.headers['X-Vault-Key'] = encodeVaultKey(vaultKey)
+  }
   return config
 })
+
+/** 是否保管箱接口：只有保管箱接口才允许带上自定义密钥。 */
+function isVaultPath(url?: string): boolean {
+  return typeof url === 'string' && url.indexOf('/vault/') !== -1
+}
 
 // 统一错误处理 + 数据解包
 http.interceptors.response.use(
