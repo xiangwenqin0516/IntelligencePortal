@@ -61,8 +61,37 @@ export default function VaultKeySettings() {
   const [encryptUsernames, setEncryptUsernames] = useState(true)
   const [localKey, setLocalKey] = useState('')
   const [importKey, setImportKey] = useState('')
-  // 使用指南：给非技术用户看的图文步骤，默认展开
-  const [showGuide, setShowGuide] = useState(true)
+  // 使用指南：给非技术用户看的图文步骤。
+  // 第一次访问展开；用户主动展开过一次后记住，以后默认收起（别把下面的操作区挤到屏幕外）。
+  const [showGuide, setShowGuide] = useState(() => {
+    try {
+      return localStorage.getItem('vault-guide-seen') !== '1'
+    } catch {
+      return true
+    }
+  })
+  const toggleGuide = () => {
+    setShowGuide((v) => {
+      const next = !v
+      if (next) {
+        try {
+          localStorage.setItem('vault-guide-seen', '1')
+        } catch {
+          // 隐私模式下写不了，忽略
+        }
+      }
+      return next
+    })
+  }
+  // 第一次展开时记一笔：以后默认收起
+  useEffect(() => {
+    if (!showGuide) return
+    try {
+      localStorage.setItem('vault-guide-seen', '1')
+    } catch {
+      // 隐私模式下写不了，忽略
+    }
+  }, [showGuide])
   const [form] = Form.useForm()
   // 停用表单用独立的 form 实例：两个 Form 共用一个实例会互相覆盖字段
   const [disableForm] = Form.useForm()
@@ -254,7 +283,7 @@ export default function VaultKeySettings() {
       <Card
         title="使用指南（第一次用先看这里）"
         extra={
-          <Button size="small" onClick={() => setShowGuide(!showGuide)}>
+          <Button size="small" onClick={toggleGuide}>
             {showGuide ? '收起指南' : '展开图文步骤（约 2 分钟）'}
           </Button>
         }
