@@ -27,6 +27,30 @@ import dayjs from 'dayjs'
  *   1. 服务端是否启用了自定义密钥（启用 / 更换 / 停用）；
  *   2. 本机是否保存了密钥（换设备、清缓存后要重新输入）。
  */
+
+// 使用指南卡片里的排版（模块级常量，避免每次渲染新建对象）
+const guideExampleStyle: React.CSSProperties = {
+  padding: 12,
+  background: '#f4f5f7',
+  borderRadius: 8,
+}
+const guideStepStyle: React.CSSProperties = {
+  display: 'flex',
+  gap: 12,
+  alignItems: 'flex-start',
+  marginTop: 12,
+}
+const guideNumStyle: React.CSSProperties = {
+  flex: 'none',
+  width: 24,
+  height: 24,
+  lineHeight: '24px',
+  textAlign: 'center',
+  borderRadius: 12,
+  background: '#1677ff',
+  color: '#fff',
+  fontWeight: 600,
+}
 export default function VaultKeySettings() {
   const { message } = App.useApp()
   const username = useAuthStore((s) => s.user?.username)
@@ -37,6 +61,8 @@ export default function VaultKeySettings() {
   const [encryptUsernames, setEncryptUsernames] = useState(true)
   const [localKey, setLocalKey] = useState('')
   const [importKey, setImportKey] = useState('')
+  // 使用指南：给非技术用户看的图文步骤，默认展开
+  const [showGuide, setShowGuide] = useState(true)
   const [form] = Form.useForm()
   // 停用表单用独立的 form 实例：两个 Form 共用一个实例会互相覆盖字段
   const [disableForm] = Form.useForm()
@@ -224,6 +250,108 @@ export default function VaultKeySettings() {
 
   return (
     <Space direction="vertical" size={16} style={{ width: '100%', maxWidth: 720 }}>
+      {/* ---------- 使用指南：给非技术用户看的第一份说明书 ---------- */}
+      <Card
+        title="使用指南（第一次用先看这里）"
+        extra={
+          <Button size="small" onClick={() => setShowGuide(!showGuide)}>
+            {showGuide ? '收起指南' : '展开图文步骤（约 2 分钟）'}
+          </Button>
+        }
+      >
+        <Alert
+          type="info"
+          showIcon
+          message="「本机密钥」= 你自己设定的那串字符"
+          description="它只保存在这台设备（浏览器 localStorage）上，服务器只留一把「锁」，连你的条目都解不开。平时用保管箱不用手动输入，网页会自动带上它。"
+        />
+        {showGuide && (
+          <div style={{ marginTop: 16 }}>
+            <div style={guideExampleStyle}>
+              <span className="strong">举个例子（照着做一遍就会）</span>
+              <div className="muted" style={{ marginTop: 4 }}>
+                小王在电脑上存了「京东 / wangxiaowang / Abc@1234」，密钥用 MyVault#2026
+              </div>
+            </div>
+
+            {[
+              {
+                n: '1',
+                t: '开启：在「启用自定义密钥」里把密钥输入两遍',
+                d: '两遍必须一样，点「启用自定义密钥」后会提示已启用，密钥自动存在这台浏览器上。',
+              },
+              {
+                n: '2',
+                t: '备份（这一步别省）',
+                d: '同一页「备份与恢复」→ 点「导出密钥备份文件」，浏览器会下载一个 .txt。这份就是备用钥匙：备份在，换电脑才进得去。',
+              },
+              {
+                n: '3',
+                t: '平时用：什么都不用多做',
+                d: '打开保管箱直接看密码、添加条目，密钥由网页自动带上。',
+              },
+              {
+                n: '4',
+                t: '换电脑：旧机导出 → 新机导入',
+                d: '旧电脑导出的 .txt（或你另存的备份）→ 新电脑「导入密钥」框里粘贴 → 点「恢复并验证」→ 提示「密钥正确，已恢复」，保管箱立刻恢复。',
+              },
+            ].map((s) => (
+              <div key={s.n} style={guideStepStyle}>
+                <div style={guideNumStyle}>{s.n}</div>
+                <div>
+                  <span className="strong">{s.t}</span>
+                  <div className="muted" style={{ marginTop: 2 }}>
+                    {s.d}
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            <div style={{ marginTop: 16 }}>
+              {[
+                {
+                  q: '换了电脑条目全是 🔒？',
+                  a: '正常现象，新设备还没有你的密钥，按第 4 步导入即可。',
+                },
+                {
+                  q: '提示「密钥不正确」？',
+                  a: '点「去重新输入密钥」，输入你现在真正在用的那串。',
+                },
+                {
+                  q: '密钥忘了能找回吗？',
+                  a: '找不回——服务器只存「锁」不存密钥，这正是它安全的原因。所以第 2 步别省。',
+                },
+                {
+                  q: '备份文件能发给别人吗？',
+                  a: '能。拿到密钥就等于拿到你整个保管箱，请只自己留着。',
+                },
+                {
+                  q: '「停用自定义密钥」是干嘛的？',
+                  a: '把条目改回由服务器加密（服务器能解开）；停用同样要输入当前密钥。',
+                },
+              ].map((row) => (
+                <div key={row.q} style={{ ...guideStepStyle, marginBottom: 8 }}>
+                  <div style={{ ...guideNumStyle, background: 'rgba(0,0,0,0.45)' }}>Q</div>
+                  <div>
+                    <span className="strong">{row.q}</span>
+                    <div className="muted" style={{ marginTop: 2 }}>
+                      {row.a}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ ...guideExampleStyle, background: '#fff7e6', marginTop: 8 }}>
+              <span className="muted">
+                小建议：密钥至少 12 位，别用生日手机号；一个账号一把密钥，别和家人共用；
+                备份放两处（本地文件 + 一个私密位置），别只放浏览器缓存里。
+              </span>
+            </div>
+          </div>
+        )}
+      </Card>
+
       <Card
         title={
           <Space>
