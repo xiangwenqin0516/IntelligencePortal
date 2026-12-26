@@ -27,6 +27,7 @@ import {
   CreditCardOutlined,
   RobotOutlined,
   IdcardOutlined,
+  SafetyCertificateOutlined,
 } from '@ant-design/icons'
 import { useState, useEffect } from 'react'
 import { useAuthStore } from '@/store/authStore'
@@ -108,6 +109,11 @@ export default function MainLayout() {
           key: '/vault/import',
           icon: <ImportOutlined />,
           label: '粘贴导入',
+        },
+        {
+          key: '/vault/key',
+          icon: <SafetyCertificateOutlined />,
+          label: '保管箱密钥',
         },
       ],
     },
