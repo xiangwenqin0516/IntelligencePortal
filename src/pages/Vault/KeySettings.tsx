@@ -12,10 +12,12 @@ import {
   Switch,
   Tag,
 } from 'antd'
-import { KeyOutlined, SafetyCertificateOutlined } from '@ant-design/icons'
+import { KeyOutlined, SafetyCertificateOutlined, DownloadOutlined, UploadOutlined } from '@ant-design/icons'
 import { vaultApi } from '@/api/vault'
 import type { VaultKeyStatus } from '@/api/types'
 import { clearVaultKey, getVaultKey, setVaultKey } from '@/utils/vaultKey'
+import { useAuthStore } from '@/store/authStore'
+import dayjs from 'dayjs'
 
 /**
  * 保管箱自定义密钥设置。
@@ -27,12 +29,14 @@ import { clearVaultKey, getVaultKey, setVaultKey } from '@/utils/vaultKey'
  */
 export default function VaultKeySettings() {
   const { message } = App.useApp()
+  const username = useAuthStore((s) => s.user?.username)
   const [status, setStatus] = useState<VaultKeyStatus | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [encryptUsernames, setEncryptUsernames] = useState(true)
   const [localKey, setLocalKey] = useState('')
+  const [importKey, setImportKey] = useState('')
   const [form] = Form.useForm()
   // 停用表单用独立的 form 实例：两个 Form 共用一个实例会互相覆盖字段
   const [disableForm] = Form.useForm()
@@ -141,6 +145,68 @@ export default function VaultKeySettings() {
     void load()
   }
 
+  /**
+   * 导出密钥备份文件。
+   *
+   * 密钥只存在浏览器里（服务端只留盐 + 校验密文），所以必须让用户自己留一份：
+   * 换设备、清浏览器缓存、换浏览器都会丢，丢了就再也解不开保管箱。
+   */
+  const onExportKey = () => {
+    const key = getVaultKey()
+    if (!key) {
+      message.warning('本机没有保存密钥，无法导出')
+      return
+    }
+    const text = [
+      '百宝箱 · 保管箱密钥备份',
+      `导出时间：${new Date().toLocaleString()}`,
+      `账号：${username || '-'}`,
+      '',
+      `密钥：${key}`,
+      '',
+      '⚠ 拿到这串字符的任何人都能解开你的保管箱，请妥善保管，不要转发给任何人。',
+      '恢复方法：打开「保管箱密钥」页 → 在「导入密钥」框里粘贴上面「密钥：」后面的内容 → 点「恢复并验证」。',
+    ].join('\n')
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `保管箱密钥备份-${dayjs().format('YYYYMMDD-HHmm')}.txt`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+    message.success('已导出备份文件，请存到安全的地方')
+  }
+
+  /** 导入备份的密钥：粘贴 → 存到本机 → 校验 */
+  const onImportKey = async () => {
+    const key = importKey.trim()
+    if (!key) {
+      message.warning('请先粘贴备份的密钥')
+      return
+    }
+    setSubmitting(true)
+    try {
+      // 先存再校验：校验用的就是刚存进去的这份
+      setVaultKey(key)
+      const s = await vaultApi.keyStatus()
+      if (s?.keyValid === true) {
+        setStatus(s)
+        setImportKey('')
+        message.success('密钥正确，已恢复')
+      } else {
+        clearVaultKey()
+        message.error('密钥不正确')
+      }
+    } catch {
+      clearVaultKey()
+      message.error('校验失败')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   if (loading) return <Card><Skeleton active /></Card>
 
   if (loadError || !status) {
@@ -224,6 +290,37 @@ export default function VaultKeySettings() {
           </Space>
         </div>
       </Card>
+
+      {enabled && (
+        <Card title="备份与恢复">
+          <Alert
+            type="warning"
+            showIcon
+            message="密钥只保存在这台设备上"
+            description="换电脑、清浏览器缓存、换浏览器都会丢，丢了就再也解不开保管箱——请务必导出一份存在自己手里。"
+          />
+          <Space direction="vertical" size={16} style={{ width: '100%', marginTop: 16 }}>
+            <Space wrap>
+              <Button icon={<DownloadOutlined />} onClick={onExportKey}>
+                导出密钥备份文件
+              </Button>
+            </Space>
+            <div className="muted">
+              导出的是一个 .txt 文件，里面包含密钥与恢复说明。存到网盘 / 备忘录都行，
+              但别发给别人——拿到密钥就等于拿到你的保管箱。
+            </div>
+            <Input.TextArea
+              placeholder="粘贴之前导出的密钥，恢复到这台设备"
+              value={importKey}
+              onChange={(e) => setImportKey(e.target.value)}
+              autoSize={{ minRows: 2, maxRows: 4 }}
+            />
+            <Button icon={<UploadOutlined />} onClick={onImportKey} loading={submitting}>
+              恢复并验证
+            </Button>
+          </Space>
+        </Card>
+      )}
 
       <Card title={enabled ? '更换密钥' : '启用自定义密钥'}>
         <Form

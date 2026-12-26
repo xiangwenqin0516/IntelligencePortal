@@ -1,16 +1,61 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Card, Descriptions, Form, Input, Button, App, Tag, Space, Alert, Modal } from 'antd'
 import { useAuthStore } from '@/store/authStore'
 import { authApi } from '@/api/auth'
 import { accountApi } from '@/api/account'
 import type { WxBinding } from '@/api/types'
 import PasswordField from '@/components/PasswordField'
+import dayjs from 'dayjs'
+
+/** 用户名修改冷却天数：一个月内只允许改一次 */
+const USERNAME_COOLDOWN_DAYS = 30
 
 export default function Profile() {
   const { user, fetchMe, logout } = useAuthStore()
   const [form] = Form.useForm()
   const [loading, setLoading] = useState(false)
   const { message, modal } = App.useApp()
+
+  // ---------- 修改昵称与用户名 ----------
+  const [profileForm] = Form.useForm()
+  const [profileSaving, setProfileSaving] = useState(false)
+
+  /** 用户名冷却：30 天内改过就不能再改 */
+  const usernameCooldown = useMemo(() => {
+    if (!user?.usernameChangedAt) return null
+    const next = dayjs(user.usernameChangedAt).add(USERNAME_COOLDOWN_DAYS, 'day')
+    return next.isAfter(dayjs()) ? next : null
+  }, [user])
+
+  useEffect(() => {
+    if (!user) return
+    profileForm.setFieldsValue({
+      username: user.username,
+      displayName: user.displayName || '',
+    })
+  }, [user, profileForm])
+
+  const onSaveProfile = async (values: { username: string; displayName?: string }) => {
+    const payload: { username?: string; displayName?: string } = {}
+    const username = (values.username || '').trim()
+    const displayName = (values.displayName || '').trim()
+    if (username !== user?.username) payload.username = username
+    if (displayName !== (user?.displayName || '')) payload.displayName = displayName
+    if (!payload.username && !payload.displayName) {
+      message.info('没有改动')
+      return
+    }
+    setProfileSaving(true)
+    try {
+      await authApi.updateProfile(payload)
+      await fetchMe()
+      message.success('已保存')
+    } catch {
+      // 错误已由 axios 拦截器提示
+    } finally {
+      setProfileSaving(false)
+    }
+  }
 
   // ---------- 微信绑定 ----------
   const [binding, setBinding] = useState<WxBinding | null>(null)
@@ -88,6 +133,42 @@ export default function Profile() {
           <Descriptions.Item label="注册时间">{user?.createdAt}</Descriptions.Item>
           <Descriptions.Item label="最后登录">{user?.lastLoginAt || '-'}</Descriptions.Item>
         </Descriptions>
+      </Card>
+
+      <Card title="修改昵称与用户名" style={{ marginBottom: 16 }}>
+        {usernameCooldown && (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message={`你于 ${dayjs(user?.usernameChangedAt).format('YYYY-MM-DD HH:mm')} 修改过用户名，${USERNAME_COOLDOWN_DAYS} 天内只能改一次`}
+            description={`下次可修改时间：${usernameCooldown.format('YYYY-MM-DD HH:mm')}。昵称不受此限制，随时可改。`}
+          />
+        )}
+        <Form form={profileForm} layout="vertical" onFinish={onSaveProfile} style={{ maxWidth: 480 }}>
+          <Form.Item
+            name="username"
+            label="用户名"
+            extra={
+              usernameCooldown
+                ? `冷却中，${usernameCooldown.format('YYYY-MM-DD HH:mm')} 之后才能修改`
+                : '登录用，全局唯一；一个月内只能修改一次'
+            }
+            rules={[
+              { required: true, message: '请输入用户名' },
+              { min: 3, max: 50, message: '3-50 字符' },
+              { pattern: /^[a-zA-Z0-9_]+$/, message: '仅字母数字下划线' },
+            ]}
+          >
+            <Input disabled={!!usernameCooldown} />
+          </Form.Item>
+          <Form.Item name="displayName" label="昵称" extra="显示在列表标题等位置，随时可改">
+            <Input maxLength={100} />
+          </Form.Item>
+          <Button type="primary" htmlType="submit" loading={profileSaving}>
+            保存
+          </Button>
+        </Form>
       </Card>
 
       <Card
