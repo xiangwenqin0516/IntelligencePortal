@@ -48,7 +48,10 @@ http.interceptors.response.use(
       if (!response.config.skipErrorToast) {
         message.error(body.message || '操作失败')
       }
-      return Promise.reject(new Error(body.message))
+      // 把业务码带在错误对象上，调用方可以据此做分支（如保管箱密钥不正确 1104）
+      const bizError = new Error(body.message || '操作失败') as Error & { code?: number }
+      bizError.code = body.code
+      return Promise.reject(bizError)
     }
     return response
   },

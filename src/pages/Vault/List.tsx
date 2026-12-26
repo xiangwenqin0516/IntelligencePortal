@@ -48,6 +48,8 @@ export default function VaultList() {
   const [revealed, setRevealed] = useState<Set<number>>(new Set())  // 单条已显示的
   const [colWidths, setColWidths] = useState<Record<string, number>>(loadColWidths)
   const [lockedCount, setLockedCount] = useState(0)
+  // 保管箱密钥带了但不对（后端 1104）：列表拉不到内容，明确提示重新输入
+  const [keyWrong, setKeyWrong] = useState(false)
   const navigate = useNavigate()
   const { message, modal } = App.useApp()
 
@@ -90,6 +92,10 @@ export default function VaultList() {
       // 列表已重新拉取（未勾选“显示所有”时密码重新打码），清空单条揭示状态，
       // 避免眼睛图标显示为“已揭示”而密码实际是掩码
       setRevealed(new Set())
+      setKeyWrong(false)
+    } catch (err) {
+      // 1104：本机保存的保管箱密钥不正确（错误提示已由 axios 拦截器弹出）
+      setKeyWrong((err as { code?: number })?.code === 1104)
     } finally {
       if (seq === loadSeqRef.current) setLoading(false)
     }
@@ -370,6 +376,19 @@ export default function VaultList() {
           </Space>
         }
       >
+        {keyWrong && (
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message="本机保存的保管箱密钥不正确，条目无法解密"
+            action={
+              <Button size="small" onClick={() => navigate('/vault/key')}>
+                去重新输入密钥
+              </Button>
+            }
+          />
+        )}
         {lockedCount > 0 && (
           <Alert
             type="warning"
