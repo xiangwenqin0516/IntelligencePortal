@@ -22,6 +22,8 @@ export default function ItemForm() {
   const [encryptUsername, setEncryptUsername] = useState(false)
   // 服务端是否启用了自定义密钥（决定新建时的默认值）
   const [customKeyEnabled, setCustomKeyEnabled] = useState(false)
+  // 本机保存的保管箱密钥不对（服务端已启用自定义密钥，但本机密钥校验失败）
+  const [keyInvalid, setKeyInvalid] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -62,6 +64,8 @@ export default function ItemForm() {
         const enabled = !!s?.enabled
         setCustomKeyEnabled(enabled)
         setEncryptUsername(enabled)
+        // 已启用自定义密钥但本机密钥校验不通过 → 保存时会被后端拒绝，先提示
+        setKeyInvalid(enabled && s?.keyValid === false)
       })
       .catch(() => {
         // 查不到就保持默认（不加密用户名），不影响创建
@@ -149,6 +153,20 @@ export default function ItemForm() {
 
   return (
     <Card title="新建条目">
+      {keyInvalid && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="本机保存的保管箱密钥不正确"
+          description="已启用自定义密钥时，条目必须用你的密钥加密。请先到「保管箱密钥」重新输入，否则无法保存。"
+          action={
+            <Button size="small" onClick={() => navigate('/vault/key')}>
+              去重新输入密钥
+            </Button>
+          }
+        />
+      )}
       <Form form={form} layout="vertical" onFinish={onFinish} style={{ maxWidth: 640 }}>
         <Form.Item
           name="appId"

@@ -131,6 +131,8 @@ export default function ItemDetail() {
   const [loading, setLoading] = useState(false)
   const [fetching, setFetching] = useState(true)
   const [loadError, setLoadError] = useState(false)
+  // 本机保存的保管箱密钥不正确（后端 1104）
+  const [keyWrong, setKeyWrong] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   // 用户点了「清除 TOTP」：保存时传空字符串通知后端清除
   const [clearTotp, setClearTotp] = useState(false)
@@ -164,8 +166,11 @@ export default function ItemDetail() {
           totpSecret: '',
         })
       })
-      .catch(() => {
-        if (!cancelled) setLoadError(true)
+      .catch((err) => {
+        if (cancelled) return
+        setLoadError(true)
+        // 1104：本机保存的保管箱密钥不对
+        setKeyWrong((err as { code?: number })?.code === 1104)
       })
       .finally(() => {
         if (!cancelled) setFetching(false)
@@ -239,13 +244,20 @@ export default function ItemDetail() {
       <Card>
         <Result
           status="error"
-          title="加载失败"
-          subTitle="条目不存在或加载出错，请重试。"
+          title={keyWrong ? '保管箱密钥不正确' : '加载失败'}
+          subTitle={
+            keyWrong
+              ? '本机保存的保管箱密钥不正确，条目无法解密，请重新输入密钥后再打开。'
+              : '条目不存在或加载出错，请重试。'
+          }
           extra={
             <Space>
-              <Button type="primary" onClick={() => setReloadKey((k) => k + 1)}>
-                重试
-              </Button>
+              {keyWrong && (
+                <Button type="primary" onClick={() => navigate('/vault/key')}>
+                  去重新输入密钥
+                </Button>
+              )}
+              <Button onClick={() => setReloadKey((k) => k + 1)}>重试</Button>
               <Button onClick={() => navigate('/vault')}>返回保管箱</Button>
             </Space>
           }
