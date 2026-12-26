@@ -1,9 +1,13 @@
-import { useEffect, useState } from 'react'
-import { Card, Table, Button, Space, App, Tag, Modal, Form, Input, Select, Popconfirm, Switch } from 'antd'
+import { useEffect, useMemo, useState } from 'react'
+import { Card, Table, Button, Space, App, Tag, Modal, Form, Input, Select, Popconfirm, Switch, Alert } from 'antd'
 import { PlusOutlined, EditOutlined, DeleteOutlined, UnlockOutlined, KeyOutlined } from '@ant-design/icons'
 import { userApi, type PageResult } from '@/api/user'
+import { useAuthStore } from '@/store/authStore'
 import type { User } from '@/api/types'
 import dayjs from 'dayjs'
+
+/** 用户名修改冷却天数：一个月内只允许改一次 */
+const USERNAME_COOLDOWN_DAYS = 30
 
 export default function AdminUsers() {
   const [data, setData] = useState<PageResult<User> | null>(null)
@@ -14,6 +18,8 @@ export default function AdminUsers() {
   const { message } = App.useApp()
   const [page, setPage] = useState(0)
   const [pageSize, setPageSize] = useState(20)
+  const currentUserId = useAuthStore((s) => s.user?.id)
+  const fetchMe = useAuthStore((s) => s.fetchMe)
 
   // 重置密码弹窗
   const [resetTarget, setResetTarget] = useState<User | null>(null)
@@ -49,12 +55,23 @@ export default function AdminUsers() {
   // 编辑：用户信息；新建：默认值
   const formInitialValues = editing
     ? {
+        username: editing.username,
         email: editing.email ?? '',
         displayName: editing.displayName ?? '',
         role: editing.role,
         status: editing.status,
       }
     : { role: 'USER' as const, status: 1 }
+
+  /**
+   * 用户名冷却：该用户在 30 天内改过用户名 → 现在不能改。
+   * 返回下次可修改时间；null 表示现在可以改。
+   */
+  const usernameCooldown = useMemo(() => {
+    if (!editing?.usernameChangedAt) return null
+    const next = dayjs(editing.usernameChangedAt).add(USERNAME_COOLDOWN_DAYS, 'day')
+    return next.isAfter(dayjs()) ? next : null
+  }, [editing])
 
   // 用 key 强制 Form 在 editing 变化时重新挂载，确保 initialValues 生效
   const formKey = editing ? `edit-${editing.id}` : 'create'
@@ -65,6 +82,10 @@ export default function AdminUsers() {
       if (editing) {
         await userApi.update(editing.id, values)
         message.success('已更新')
+        // 改的是自己的用户名时，本地缓存的用户信息也要同步刷新
+        if (editing.id === currentUserId) {
+          await fetchMe().catch(() => {})
+        }
       } else {
         await userApi.create(values)
         message.success('已创建')
@@ -128,8 +149,14 @@ export default function AdminUsers() {
       dataIndex: 'username',
     },
     {
-      title: '显示名',
+      title: '昵称',
       dataIndex: 'displayName',
+    },
+    {
+      title: '最近改名',
+      dataIndex: 'usernameChangedAt',
+      width: 150,
+      render: (v?: string) => (v ? dayjs(v).format('YYYY-MM-DD HH:mm') : '-'),
     },
     {
       title: '邮箱',
@@ -259,10 +286,42 @@ export default function AdminUsers() {
               </Form.Item>
             </>
           )}
+
+          {/* 编辑已有用户：用户名可改，但 30 天内只允许改一次 */}
+          {editing && (
+            <>
+              {usernameCooldown && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  style={{ marginBottom: 16 }}
+                  message={`该用户于 ${dayjs(editing.usernameChangedAt).format('YYYY-MM-DD HH:mm')} 修改过用户名，${USERNAME_COOLDOWN_DAYS} 天内只能改一次`}
+                  description={`下次可修改时间：${usernameCooldown.format('YYYY-MM-DD HH:mm')}。昵称不受此限制，随时可改。`}
+                />
+              )}
+              <Form.Item
+                name="username"
+                label="用户名"
+                extra={
+                  usernameCooldown
+                    ? `冷却中，${usernameCooldown.format('YYYY-MM-DD HH:mm')} 之后才能修改`
+                    : '登录用，全局唯一；30 天内只能修改一次'
+                }
+                rules={[
+                  { required: true, message: '请输入用户名' },
+                  { min: 3, max: 50, message: '3-50 字符' },
+                  { pattern: /^[a-zA-Z0-9_]+$/, message: '仅字母数字下划线' },
+                ]}
+              >
+                <Input disabled={!!usernameCooldown} />
+              </Form.Item>
+            </>
+          )}
+
           <Form.Item name="email" label="邮箱" rules={[{ type: 'email', message: '邮箱格式不正确' }]}>
             <Input />
           </Form.Item>
-          <Form.Item name="displayName" label="显示名称">
+          <Form.Item name="displayName" label="昵称" extra="显示在列表与个人资料里，随时可改">
             <Input />
           </Form.Item>
           <Form.Item name="role" label="角色" rules={[{ required: true, message: '请选择角色' }]}>

@@ -24,7 +24,7 @@ export const userApi = {
     status?: number
   }) => http.post<ApiResponse<User>>('/users', data).then((r) => r.data.data),
 
-  update: (id: number, data: Partial<{ email: string; displayName: string; role: 'ADMIN' | 'USER'; status: number }>) =>
+  update: (id: number, data: Partial<{ username: string; email: string; displayName: string; role: 'ADMIN' | 'USER'; status: number }>) =>
     http.put<ApiResponse<User>>(`/users/${id}`, data).then((r) => r.data.data),
 
   delete: (id: number) => http.delete<ApiResponse<void>>(`/users/${id}`).then((r) => r.data.data),

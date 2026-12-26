@@ -14,6 +14,8 @@ export interface User {
   status: number
   createdAt: string
   lastLoginAt?: string
+  /** 最近一次修改用户名的时刻；为 undefined 表示从未改过 */
+  usernameChangedAt?: string
 }
 
 export interface UserGroup {

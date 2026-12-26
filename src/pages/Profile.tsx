@@ -75,7 +75,7 @@ export default function Profile() {
       <Card title="个人资料" style={{ marginBottom: 16 }}>
         <Descriptions column={1} bordered size="middle">
           <Descriptions.Item label="用户名">{user?.username}</Descriptions.Item>
-          <Descriptions.Item label="显示名称">{user?.displayName || '-'}</Descriptions.Item>
+          <Descriptions.Item label="昵称">{user?.displayName || '-'}</Descriptions.Item>
           <Descriptions.Item label="邮箱">{user?.email || '-'}</Descriptions.Item>
           <Descriptions.Item label="角色">
             <Tag color={user?.role === 'ADMIN' ? 'red' : 'blue'}>{user?.role}</Tag>
